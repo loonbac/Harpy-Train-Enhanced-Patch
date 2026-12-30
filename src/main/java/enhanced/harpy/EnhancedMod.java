@@ -8,6 +8,7 @@ import enhanced.harpy.localizador.LocalizadorRole;
 import enhanced.harpy.localizador.TrainMapItem;
 import enhanced.harpy.medico.MedicoRole;
 import enhanced.harpy.network.TrainMapPositionsPayload;
+import enhanced.harpy.network.TrainMapTexturePayload;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.ModInitializer;
@@ -36,6 +37,7 @@ public class EnhancedMod implements ModInitializer {
                 Identifier.of("harpy_train_enhanced", "train_map"), TrainMapItem.ITEM);
 
         PayloadTypeRegistry.playS2C().register(TrainMapPositionsPayload.ID, TrainMapPositionsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(TrainMapTexturePayload.ID, TrainMapTexturePayload.CODEC);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTicks() % 10 != 0) {
                 return;
