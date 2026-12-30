@@ -13,7 +13,7 @@ public class EnhancedClientMod implements ClientModInitializer {
             client.execute(() -> client.setScreen(new TrainMapScreen()));
         };
         ClientPlayNetworking.registerGlobalReceiver(TrainMapPositionsPayload.ID, (payload, context) -> {
-            context.client().execute(() -> TrainMapClientState.set(payload.dots()));
+            context.client().execute(() -> TrainMapClientState.set(payload.dots(), payload.carBoundaries()));
         });
     }
 }

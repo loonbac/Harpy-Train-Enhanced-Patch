@@ -3,17 +3,27 @@ package enhanced.harpy.client.screen;
 import dev.doctor4t.wathe.cca.MapVariablesWorldComponent;
 import enhanced.harpy.client.TrainMapClientState;
 import enhanced.harpy.network.TrainMapPositionsPayload;
+import java.util.List;
 import java.util.Optional;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.MapColor;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.random.Random;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.biome.Biome;
@@ -41,6 +51,7 @@ public class TrainMapScreen extends Screen {
             "screen.harpy_train_enhanced.train_map.car.cargo",
             "screen.harpy_train_enhanced.train_map.car.observation"
     };
+    private static final String CAR_GENERIC_KEY = "screen.harpy_train_enhanced.train_map.car.generic";
 
     private static String cachedKey;
     private static NativeImageBackedTexture cachedTexture;
@@ -87,7 +98,6 @@ public class TrainMapScreen extends Screen {
         }
 
         drawGrid(context, x0, y0, panelW, panelH, originX, originZ, mapW, mapH);
-        drawCarLabels(context, x0, y0, panelW, panelH, box, originX, originZ, mapW, mapH);
         drawDots(context, x0, y0, panelW, panelH, originX, originZ, mapW, mapH);
         drawInfoBox(context, x0, y0);
         drawCompassAndZoom(context, x0, y0, panelW);
@@ -146,16 +156,29 @@ public class TrainMapScreen extends Screen {
 
     private void drawCarLabels(DrawContext context, int x0, int y0, int panelW, int panelH,
                                Box box, int originX, int originZ, int mapW, int mapH) {
+        List<Integer> boundaries = TrainMapClientState.getCarBoundaries();
+        if (boundaries.isEmpty()) {
+            return;
+        }
         int stripTop = y0 + (int) ((box.minZ - originZ) / (double) mapH * panelH);
         int stripBot = y0 + (int) ((box.maxZ - originZ) / (double) mapH * panelH);
-        double spanX = Math.max(1.0, box.maxX - box.minX);
-        int cars = CAR_LABELS.length;
+        for (int boundary : boundaries) {
+            int px = x0 + (int) ((boundary - originX) / (double) mapW * panelW);
+            if (px >= x0 && px <= x0 + panelW) {
+                context.fill(px, stripTop, px + 1, stripBot, 0xCCCCCCCC);
+            }
+        }
+        int cars = boundaries.size() + 1;
         for (int c = 0; c < cars; c++) {
-            int cx = x0 + (int) (((c + 0.5) / cars * spanX + box.minX - originX) / mapW * panelW);
+            double segStart = c == 0 ? box.minX : boundaries.get(c - 1);
+            double segEnd = c == boundaries.size() ? box.maxX : boundaries.get(c);
+            int cx = x0 + (int) (((segStart + segEnd) / 2.0 - originX) / mapW * panelW);
             if (cx < x0 || cx > x0 + panelW) {
                 continue;
             }
-            Text label = Text.translatable(CAR_LABELS[c]);
+            Text label = c < CAR_LABELS.length
+                    ? Text.translatable(CAR_LABELS[c])
+                    : Text.translatable(CAR_GENERIC_KEY, c - CAR_LABELS.length + 1);
             int textW = this.textRenderer.getWidth(label);
             int labelY = c % 2 == 0 ? stripTop - 15 : stripBot + 4;
             context.fill(cx - textW / 2 - 4, labelY - 3, cx + textW / 2 + 4, labelY + 11, 0xCC101010);
@@ -216,6 +239,7 @@ public class TrainMapScreen extends Screen {
         try {
             int[] heights = new int[mapW * mapH];
             int[] colors = new int[mapW * mapH];
+            Map<BlockState, int[]> spriteCache = new HashMap<>();
             int minY = Integer.MAX_VALUE;
             int maxY = Integer.MIN_VALUE;
             BlockPos.Mutable mutable = new BlockPos.Mutable();
@@ -230,16 +254,19 @@ public class TrainMapScreen extends Screen {
                             && worldZ >= box.minZ && worldZ < box.maxZ;
                     int chosenY = Math.max(this.client.world.getBottomY(), topY - 1);
                     if (insideTrain && topY > this.client.world.getBottomY() + 4) {
-                        // Look inside: skip the roof layers into the car interior.
-                        int y = topY - 4;
-                        int guard = 0;
-                        while (y > this.client.world.getBottomY() + 1 && guard++ < 8) {
+                        // Dollhouse view: skip roof/ceiling layers and take the
+                        // first solid block with air above it (furniture tops
+                        // and floors inside the cars, like overhead references).
+                        for (int y = topY - 4; y > this.client.world.getBottomY(); y--) {
                             mutable.set(worldX, y, worldZ);
-                            if (!this.client.world.getBlockState(mutable).isAir()) {
+                            if (this.client.world.getBlockState(mutable).isAir()) {
+                                continue;
+                            }
+                            mutable.set(worldX, y + 1, worldZ);
+                            if (this.client.world.getBlockState(mutable).isAir()) {
                                 chosenY = y;
                                 break;
                             }
-                            y--;
                         }
                     }
                     heights[idx] = chosenY;
@@ -253,13 +280,7 @@ public class TrainMapScreen extends Screen {
                         colors[idx] = 0x33502F;
                         continue;
                     }
-                    int tinted = this.client.getBlockColors().getColor(state, this.client.world, mutable, 0);
-                    if (tinted != -1) {
-                        colors[idx] = tinted & 0xFFFFFF;
-                    } else {
-                        MapColor mapColor = state.getMapColor(this.client.world, mutable);
-                        colors[idx] = mapColor != null ? (mapColor.color & 0xFFFFFF) : 0x33502F;
-                    }
+                    colors[idx] = sampledTopColor(state, mutable, spriteCache);
                 }
             }
             NativeImage image = new NativeImage(mapW, mapH, false);
@@ -289,6 +310,71 @@ public class TrainMapScreen extends Screen {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+
+    /**
+     * Average color of the block model's top face texture (the way
+     * minimap mods render the overhead view), tinted by biome providers
+     * when the quad asks for it, with a flat map-color fallback.
+     * Cached per block state {avgRgb, tintIndex} across columns.
+     */
+    private int sampledTopColor(BlockState state, BlockPos pos, Map<BlockState, int[]> cache) {
+        int[] entry = cache.get(state);
+        if (entry == null) {
+            entry = new int[]{-1, -1};
+            try {
+                BakedModel model = this.client.getBlockRenderManager().getModel(state);
+                List<BakedQuad> quads = model.getQuads(state, Direction.UP, Random.create());
+                if (!quads.isEmpty()) {
+                    BakedQuad quad = quads.get(0);
+                    entry[1] = quad.hasColor() ? quad.getColorIndex() : -1;
+                    Sprite sprite = quad.getSprite();
+                    AbstractTexture atlasTexture = this.client.getTextureManager().getTexture(sprite.getAtlasId());
+                    NativeImage atlas = atlasTexture instanceof NativeImageBackedTexture backed ? backed.getImage() : null;
+                    if (atlas == null) {
+                        throw new IllegalStateException("block atlas is not a NativeImageBackedTexture");
+                    }
+                    int sx = sprite.getX();
+                    int sy = sprite.getY();
+                    int sw = Math.max(1, sprite.getContents().getWidth());
+                    int sh = Math.max(1, sprite.getContents().getHeight());
+                    int[][] offsets = {{sw / 2, sh / 2}, {sw / 4, sh / 4}, {3 * sw / 4, sh / 4},
+                            {sw / 4, 3 * sh / 4}, {3 * sw / 4, 3 * sh / 4}};
+                    int rSum = 0, gSum = 0, bSum = 0, samples = 0;
+                    for (int[] off : offsets) {
+                        int px = atlas.getColor(sx + Math.min(sw - 1, off[0]), sy + Math.min(sh - 1, off[1]));
+                        if ((px >>> 24) < 16) {
+                            continue;
+                        }
+                        rSum += (px >> 16) & 0xFF;
+                        gSum += (px >> 8) & 0xFF;
+                        bSum += px & 0xFF;
+                        samples++;
+                    }
+                    if (samples > 0) {
+                        entry[0] = ((rSum / samples) << 16) | ((gSum / samples) << 8) | (bSum / samples);
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                entry[0] = -1;
+            }
+            cache.put(state, entry);
+        }
+        int rgb = entry[0];
+        if (rgb == -1) {
+            MapColor mapColor = state.getMapColor(this.client.world, pos);
+            return mapColor != null ? (mapColor.color & 0xFFFFFF) : 0x33502F;
+        }
+        if (entry[1] >= 0) {
+            int tint = this.client.getBlockColors().getColor(state, this.client.world, pos, entry[1]);
+            if (tint != -1) {
+                rgb = (((rgb >> 16) & 0xFF) * ((tint >> 16) & 0xFF) / 255 << 16)
+                        | (((rgb >> 8) & 0xFF) * ((tint >> 8) & 0xFF) / 255 << 8)
+                        | ((rgb & 0xFF) * (tint & 0xFF) / 255);
+            }
+        }
+        return rgb;
     }
 
     private Box playArea() {
