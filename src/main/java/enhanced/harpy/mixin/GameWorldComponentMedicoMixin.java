@@ -25,14 +25,29 @@ public abstract class GameWorldComponentMedicoMixin implements EnhancedGameWorld
         this.harpyEnhanced$medicoCount = medicoCount;
     }
 
+    @Unique
+    private int harpyEnhanced$alertadorCount;
+
+    @Override
+    public int getAlertadorCount() {
+        return this.harpyEnhanced$alertadorCount;
+    }
+
+    @Override
+    public void setAlertadorCount(int alertadorCount) {
+        this.harpyEnhanced$alertadorCount = alertadorCount;
+    }
+
     // Persisted (and synced to clients) next to Harpy's own counts.
     @Inject(method = "writeToNbt", at = @At("TAIL"), remap = false)
     private void harpyEnhanced$writeMedicoCount(NbtCompound nbt, RegistryWrapper.WrapperLookup registries, CallbackInfo ci) {
         nbt.putInt("harpyEnhancedMedicoCount", this.harpyEnhanced$medicoCount);
+        nbt.putInt("harpyEnhancedAlertadorCount", this.harpyEnhanced$alertadorCount);
     }
 
     @Inject(method = "readFromNbt", at = @At("TAIL"), remap = false)
     private void harpyEnhanced$readMedicoCount(NbtCompound nbt, RegistryWrapper.WrapperLookup registries, CallbackInfo ci) {
         this.harpyEnhanced$medicoCount = nbt.getInt("harpyEnhancedMedicoCount");
+        this.harpyEnhanced$alertadorCount = nbt.getInt("harpyEnhancedAlertadorCount");
     }
 }

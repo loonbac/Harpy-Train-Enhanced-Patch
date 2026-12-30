@@ -25,5 +25,7 @@ public abstract class LobbyHostMedicoMixin {
         GameWorldComponent game = GameWorldComponent.KEY.get(player.getServerWorld());
         int count = ((MedicoPayloadCount) (Object) payload).getMedicoCount();
         ((EnhancedGameWorld) game).setMedicoCount(Math.max(0, Math.min(7, count)));
+        int alertadorCount = ((MedicoPayloadCount) (Object) payload).getAlertadorCount();
+        ((EnhancedGameWorld) game).setAlertadorCount(Math.max(0, Math.min(7, alertadorCount)));
     }
 }

@@ -9,4 +9,8 @@ public interface MedicoPayloadCount {
     int getMedicoCount();
 
     void setMedicoCount(int medicoCount);
+
+    int getAlertadorCount();
+
+    void setAlertadorCount(int alertadorCount);
 }

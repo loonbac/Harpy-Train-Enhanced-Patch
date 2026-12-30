@@ -9,5 +9,16 @@
   "screen.wathe.lobby.host.medicos": "Médicos",
   "screen.wathe.lobby.host.medico.off": "0 - Apagado",
   "screen.wathe.lobby.host.medico.on": "%s - Activo",
-  "screen.wathe.shop.reason.medico": "La tableta de signos vitales no está disponible"
+  "screen.wathe.shop.reason.medico": "La tableta de signos vitales no está disponible",
+  "hud.wathe.role.alertador": "Alertador",
+  "results.role.alertador": "Alertador",
+  "announcement.role.alertador": "¡Alertador!",
+  "announcement.title.alertador": "El tren tiene un alertador",
+  "announcement.goal.alertador": "Tu teléfono avisará a los demás cuando mueras",
+  "announcement.goals.alertador": "Tu teléfono avisará a los demás cuando mueras",
+  "announcement.win.alertador": "¡Los pasajeros sobreviven!",
+  "screen.wathe.lobby.host.alertadores": "Alertadores",
+  "screen.wathe.lobby.host.alertador.off": "0 - Apagado",
+  "screen.wathe.lobby.host.alertador.on": "%s - Activo",
+  "alertador.wathe.death_message": "%s ha muerto."
 }

@@ -9,4 +9,8 @@ public interface EnhancedGameWorld {
     int getMedicoCount();
 
     void setMedicoCount(int medicoCount);
+
+    int getAlertadorCount();
+
+    void setAlertadorCount(int alertadorCount);
 }
