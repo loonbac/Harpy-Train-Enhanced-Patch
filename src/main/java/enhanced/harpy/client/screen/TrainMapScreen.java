@@ -68,8 +68,9 @@ public class TrainMapScreen extends Screen {
         int visibleH = Math.max(8, panelH / pxPerBlock);
         int centerX = this.client.player != null ? this.client.player.getBlockX() : (int) box.getCenter().x;
         int centerZ = this.client.player != null ? this.client.player.getBlockZ() : (int) box.getCenter().z;
-        int originX = snap16(centerX - visibleW / 2);
-        int originZ = snap16(centerZ - visibleH / 2);
+        int snapStep = Math.max(1, 64 / pxPerBlock);
+        int originX = snap(centerX - visibleW / 2, snapStep);
+        int originZ = snap(centerZ - visibleH / 2, snapStep);
 
         Identifier textureId = this.overheadTexture(box, originX, originZ, visibleW, visibleH);
         if (textureId != null) {
@@ -98,22 +99,22 @@ public class TrainMapScreen extends Screen {
         if (button == 0) {
             if (mouseX >= this.zoomInX && mouseX < this.zoomInX + 18
                     && mouseY >= this.zoomInY && mouseY < this.zoomInY + 18
-                    && this.zoomIdx < ZOOMS.length - 1) {
-                this.zoomIdx++;
+                    && this.zoomIdx > 0) {
+                this.zoomIdx--;
                 return true;
             }
             if (mouseX >= this.zoomOutX && mouseX < this.zoomOutX + 18
                     && mouseY >= this.zoomOutY && mouseY < this.zoomOutY + 18
-                    && this.zoomIdx > 0) {
-                this.zoomIdx--;
+                    && this.zoomIdx < ZOOMS.length - 1) {
+                this.zoomIdx++;
                 return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private static int snap16(int v) {
-        return Math.floorDiv(v, 16) * 16;
+    private static int snap(int v, int step) {
+        return Math.floorDiv(v, step) * step;
     }
 
     private void drawDots(DrawContext context, int x0, int y0, int panelW, int panelH,
@@ -178,8 +179,8 @@ public class TrainMapScreen extends Screen {
         this.zoomOutX = rightX - 22;
         this.zoomInY = y0 + 58;
         this.zoomOutY = y0 + 58;
-        drawZoomButton(context, this.zoomInX, this.zoomInY, "+", this.zoomIdx < ZOOMS.length - 1);
-        drawZoomButton(context, this.zoomOutX, this.zoomOutY, "−", this.zoomIdx > 0);
+        drawZoomButton(context, this.zoomInX, this.zoomInY, "+", this.zoomIdx > 0);
+        drawZoomButton(context, this.zoomOutX, this.zoomOutY, "−", this.zoomIdx < ZOOMS.length - 1);
     }
 
     private void drawZoomButton(DrawContext context, int x, int y, String glyph, boolean enabled) {
