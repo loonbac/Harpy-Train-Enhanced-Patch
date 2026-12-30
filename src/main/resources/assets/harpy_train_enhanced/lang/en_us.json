@@ -1,5 +1,12 @@
 {
   "item.harpy_train_enhanced.train_map": "Train Map",
   "screen.harpy_train_enhanced.train_map.title": "Train — Locator",
-  "screen.harpy_train_enhanced.train_map.hint": "White dots: passengers · Cyan dot: you"
+  "screen.harpy_train_enhanced.train_map.hint": "White dots: passengers · Cyan dot: you",
+  "screen.harpy_train_enhanced.train_map.car.locomotive": "Locomotive",
+  "screen.harpy_train_enhanced.train_map.car.crew": "Crew Cabin",
+  "screen.harpy_train_enhanced.train_map.car.passengers": "Passenger Car",
+  "screen.harpy_train_enhanced.train_map.car.dining": "Dining Car",
+  "screen.harpy_train_enhanced.train_map.car.sleeping": "Sleeping Quarters",
+  "screen.harpy_train_enhanced.train_map.car.cargo": "Cargo Bay",
+  "screen.harpy_train_enhanced.train_map.car.observation": "Observation"
 }

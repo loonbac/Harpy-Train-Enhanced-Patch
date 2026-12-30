@@ -1,5 +1,12 @@
 {
   "item.harpy_train_enhanced.train_map": "Mapa del tren",
   "screen.harpy_train_enhanced.train_map.title": "Tren — Localizador",
-  "screen.harpy_train_enhanced.train_map.hint": "Puntos blancos: pasajeros · Punto cian: tú"
+  "screen.harpy_train_enhanced.train_map.hint": "Puntos blancos: pasajeros · Punto cian: tú",
+  "screen.harpy_train_enhanced.train_map.car.locomotive": "Locomotora",
+  "screen.harpy_train_enhanced.train_map.car.crew": "Cabina",
+  "screen.harpy_train_enhanced.train_map.car.passengers": "Pasajeros",
+  "screen.harpy_train_enhanced.train_map.car.dining": "Comedor",
+  "screen.harpy_train_enhanced.train_map.car.sleeping": "Dormitorios",
+  "screen.harpy_train_enhanced.train_map.car.cargo": "Carga",
+  "screen.harpy_train_enhanced.train_map.car.observation": "Observación"
 }
