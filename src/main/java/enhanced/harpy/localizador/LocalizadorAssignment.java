@@ -64,9 +64,11 @@ public final class LocalizadorAssignment {
     private static void giveTrainMap(ServerPlayerEntity player) {
         for (int i = 0; i < player.getInventory().size(); i++) {
             if (player.getInventory().getStack(i).isOf(TrainMapItem.ITEM)) {
+                TrainMapTextureService.sendTo(player);
                 return;
             }
         }
         player.getInventory().insertStack(new ItemStack(TrainMapItem.ITEM));
+        TrainMapTextureService.sendTo(player);
     }
 }
