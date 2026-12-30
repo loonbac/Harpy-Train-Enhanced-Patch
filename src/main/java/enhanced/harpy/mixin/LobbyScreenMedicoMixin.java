@@ -14,7 +14,6 @@ import java.util.function.Supplier;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -31,19 +30,14 @@ public abstract class LobbyScreenMedicoMixin {
     private static final String MEDICO_KEY = "screen.wathe.lobby.host.medicos";
     private static final String VIGILANTE_KEY = "screen.wathe.lobby.host.vigilantes";
 
-    @Shadow
-    protected MinecraftClient client;
-
-    @Shadow
-    private List<Object> hostRows;
-
     @Unique
     private int harpyEnhanced$medicoCount;
 
     @Inject(method = "loadHostDraft", at = @At("TAIL"), remap = false)
     private void harpyEnhanced$loadMedicoCount(CallbackInfo ci) {
-        if (this.client != null && this.client.world != null) {
-            GameWorldComponent game = GameWorldComponent.KEY.get(this.client.world);
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc != null && mc.world != null) {
+            GameWorldComponent game = GameWorldComponent.KEY.get(mc.world);
             this.harpyEnhanced$medicoCount = ((EnhancedGameWorld) game).getMedicoCount();
         }
     }
@@ -51,15 +45,28 @@ public abstract class LobbyScreenMedicoMixin {
     @Inject(method = "openHost", at = @At("TAIL"), remap = false)
     private void harpyEnhanced$addMedicoRow(CallbackInfo ci) {
         try {
-            for (int i = 0; i < this.hostRows.size(); i++) {
-                Object row = this.hostRows.get(i);
+            List<Object> rows = harpyEnhanced$hostRows();
+            for (int i = 0; i < rows.size(); i++) {
+                Object row = rows.get(i);
                 if (VIGILANTE_KEY.equals(labelKey(row))) {
-                    this.hostRows.add(i + 1, medicoRow(row));
+                    rows.add(i + 1, medicoRow(row));
                     return;
                 }
             }
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException("Failed to add the Medicos row to the lobby screen", e);
+        }
+    }
+
+    @Unique
+    @SuppressWarnings("unchecked")
+    private List<Object> harpyEnhanced$hostRows() {
+        try {
+            java.lang.reflect.Field field = LobbyScreen.class.getDeclaredField("hostRows");
+            field.setAccessible(true);
+            return (List<Object>) field.get(this);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Failed to access LobbyScreen.hostRows", e);
         }
     }
 
