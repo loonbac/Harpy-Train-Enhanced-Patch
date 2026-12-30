@@ -1,0 +1,44 @@
+# Rol Médico para Harpy Train (mod compañero)
+
+Parche en forma de mod compañero independiente: no modifica los jars originales de Wathe ni de
+Harpy Express. Decompilación acotada en `reference/decompiled/` (fuera de git: licencia ARR).
+
+## Specs
+
+- S1: «crear un nuevo rol llamado Medico» sin modificar «los mods originales», como extras del juego.
+- S2: «al activarlo deshabilite la compra de el item de signos vitales de la partida» (tableta de signos vitales).
+- S3: «configurable como los demas roles de asesion y vigilante en cuanto a la cantidad».
+- S4: «ahi abajo de impostores vigilantes que salga medico 0 - Apagado y si le doy para poner 1 que salga 1 - Activo y puedo aumentar y asi».
+- S5: «el medico deberia tener la tableta al iniciar la partida, solo el la tendra» — la tableta de
+  signos vitales se entrega al Médico al empezar y nadie más la tiene (sin kit ni poderes extra).
+
+## Tasks
+
+- T1 (S1-S3): Feature doc ODD + mapa AGENTS.md §0 — route: inline — commit: pendiente
+- T2 (S1-S3): Decompilar clases acotadas de wathe-1.4.1 y harpy-express-1.0.18 a reference/decompiled/ — inline — commit: pendiente
+- T3 (S1): Esqueleto del mod compañero (Gradle/Loom, compileOnly contra ambos jars) — inline — commit: pendiente
+- T4 (S1, S5): Registro del rol Médico, idioma, anuncio, HUD y entrega de la tableta al asignar — inline — commit: pendiente
+- T5 (S3, S4): Fila Médico en Configurar partida, bajo Vigilantes: `0 - Apagado`, `1 - Activo`, incrementable — inline — commit: pendiente
+- T6 (S3): Asignación de Médicos al iniciar la partida según cantidad — inline — commit: pendiente
+- T7 (S2): Bloqueo de compra de la tableta de signos vitales cuando hay Médico activo — inline — commit: pendiente
+- T8 (S1-S4): Compilación, verificación en runtime y commits de unidad — inline — commit: pendiente
+
+Ruta: trabajo inline en el padre. Un solo comportamiento (el rol Médico de punta a punta);
+las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades independientes).
+
+## Log
+
+- L1: «necesito la decompilacion de los mods de la instancia de harpy train ya que quiero agregar
+  unos parches que no modifiquen los mods originales para crear extras en el juego, en primer lugar
+  necesito crear un nuevo rol llamado Medico que al activarlo deshabilite la compra de el item de
+  signos vitales de la partida, configurable como los demas roles de asesion y vigilante en cuanto
+  a la cantidad, revisa que cosas serian necesarias decompilar para poder crear este parche,
+  siguiendo las reglas de agents md»
+- L2: «claro, esas opciones hay que mostrarlas tambien en la interfaz, [Image#1] ahi abajo de
+  impostores vigilantes que salga medico 0 - Apagado y si le doy para poner 1 que salga 1 - Activo
+  y puedo aumentar y asi» — fila en «Configurar partida» bajo Impostores/Vigilantes; 0 = Apagado,
+  ≥1 = Activo; sin autoescala (se revisó la propuesta previa con autoescala y queda sustituida).
+- L3 (decisión reversible): el bloqueo de la compra es global para la partida cuando hay ≥1 Médico
+  (nadie puede comprar la tableta), no solo el Médico.
+- L4: «el medico deberia tener la tableta al iniciar la partida, solo el la tendra» — S5: al
+  asignar el rol, el jugador recibe 1 tableta de signos vitales. Sin kit ni poderes extra para el rol.
