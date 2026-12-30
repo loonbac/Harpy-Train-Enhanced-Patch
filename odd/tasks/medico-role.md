@@ -11,6 +11,8 @@ Harpy Express. Decompilación acotada en `reference/decompiled/` (fuera de git: 
 - S4: «ahi abajo de impostores vigilantes que salga medico 0 - Apagado y si le doy para poner 1 que salga 1 - Activo y puedo aumentar y asi».
 - S5: «el medico deberia tener la tableta al iniciar la partida, solo el la tendra» — la tableta de
   signos vitales se entrega al Médico al empezar y nadie más la tiene (sin kit ni poderes extra).
+- S6: «deberia funcionar esto tabien para reservar» — el Médico también se puede reservar antes de
+  la partida con el comando de forzar rol, igual que killer, shapeshifter y vigilante.
 
 ## Tasks
 
@@ -22,6 +24,7 @@ Harpy Express. Decompilación acotada en `reference/decompiled/` (fuera de git: 
 - T6 (S3): Asignación de Médicos al iniciar la partida según cantidad — inline — commit: 5a5fa8a
 - T7 (S2): Bloqueo de compra de la tableta de signos vitales cuando hay Médico activo — inline — commit: 5a5fa8a
 - T8 (S1-S4): Compilación, verificación en runtime y commits de unidad — compilación y arranque headless verificados; comprobación visual en partida pendiente del usuario (jar en la instancia) — commit: 93fcc4c
+- T9 (S6): Reserva del Médico con el comando de forzar rol (forcedMedicos) — commit: fb894e3 (+ corrección d60dbe3)
 
 Ruta: trabajo inline en el padre. Un solo comportamiento (el rol Médico de punta a punta);
 las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades independientes).
@@ -77,3 +80,9 @@ las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades i
   `es_mx`, corregido en 7898315). Jar publicado como release de GitHub `medico-v0.1.0` y enlazado
   en el chat `admin-chat` de KoroSoft Community. Rama `medico-role` pusheada; revisión RDD, issue,
   PR y merge según la secuencia de entrega de AGENTS.md.
+- L11 (evidencia): el crash al iniciar partida era el descriptor de `assignShapeshifters` con el
+  orden de parámetros cambiado (0 objetivos). Revisión RDD: linaje 1 escalado (el validador
+  confirmó el arreglo del payload pero rechazó el descriptor por fuera del hallazgo congelado);
+  linaje 2 sobre el candidato completo con reserva — corrección `shift = AFTER` tras
+  `assignShapeshifters` — **aprobada** (authority burned). Entrega: issue + PR + merge; el asset
+  de la release `medico-v0.1.0` se reemplaza con el jar que incluye reserva y correcciones.
