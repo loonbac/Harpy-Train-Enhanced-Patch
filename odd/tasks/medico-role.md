@@ -21,7 +21,7 @@ Harpy Express. Decompilación acotada en `reference/decompiled/` (fuera de git: 
 - T5 (S3, S4): Fila Médico en Configurar partida, bajo Vigilantes: `0 - Apagado`, `1 - Activo`, incrementable — inline — commit: 5a5fa8a
 - T6 (S3): Asignación de Médicos al iniciar la partida según cantidad — inline — commit: 5a5fa8a
 - T7 (S2): Bloqueo de compra de la tableta de signos vitales cuando hay Médico activo — inline — commit: 5a5fa8a
-- T8 (S1-S4): Compilación, verificación en runtime y commits de unidad — compilación verificada; prueba en partida pendiente del usuario (jar en la instancia) — commit: 5a5fa8a
+- T8 (S1-S4): Compilación, verificación en runtime y commits de unidad — compilación y arranque headless verificados; comprobación visual en partida pendiente del usuario (jar en la instancia) — commit: 93fcc4c
 
 Ruta: trabajo inline en el padre. Un solo comportamiento (el rol Médico de punta a punta);
 las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades independientes).
@@ -60,3 +60,10 @@ las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades i
   contra LobbyScreen; eliminados: `client` sustituido por `MinecraftClient.getInstance()` y
   `hostRows` por acceso reflexivo al campo propio (commit 59f456e). Jar recopiado a la instancia;
   tercer intento pendiente del usuario.
+- L8 (evidencia): tercer intento — crasheó al entrar al mundo (`crash-2026-12-29_21.24.12`):
+  firma inválida en el handler de `tabOf` (`Object` donde se exige el record privado `HostRow`).
+  Sustituido por registro de la pestaña en el propio `HOST_TAB_OF` vía inyector `<clinit>`
+  (commit 93fcc4c). Verificación headless (Xvfb + Prism aislado en /tmp, sin tocar la pantalla
+  del usuario): título alcanzado, mundo nuevo creado y cargado, pantalla de lobby cargada sin
+  errores de `harpy_train_enhanced`. Pendiente solo la comprobación visual del usuario:
+  fila Médicos en el lobby, entrega de tableta y tienda sin tableta.
