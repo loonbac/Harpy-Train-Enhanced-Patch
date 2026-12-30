@@ -48,3 +48,9 @@ las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades i
   `harpy_train_enhanced.refmap.json`. Jar actualizado copiado a la carpeta `mods` de la instancia
   y verificado su contenido sin lanzar el juego. Pendiente: prueba del usuario en partida
   (fila Médicos en el lobby, entrega de tableta y tienda sin tableta).
+- L6 (evidencia): el usuario abrió el juego y crasheó al iniciar (`crash-2026-12-29_21.07.52`):
+  `MurderGameModeMedicoMixin` escaneó 0 objetivos porque el descriptor de su `@At` usaba el nombre
+  de desarrollo `ServerWorld` con `remap = false`. Corregido escribiendo los descriptores en
+  nombres intermediary (`Lnet/minecraft/class_3218;`) en ambos mixins de asignación
+  (commits bd6e8a6 y 8837798); jar recompilado y recopiado a la instancia. Reintento pendiente
+  del usuario.
