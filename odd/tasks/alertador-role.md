@@ -26,6 +26,14 @@ mismo molde de configuración, reserva y entrega de ítem al asignar.
   Alertador. Headless (Xvfb, copia del save del tren): título y mundo cargan sin errores; se
   detectó y corrigió un conflicto de nombres de helpers entre mixins (`harpyEnhanced$names/roleName`).
   Pendiente del usuario: ver la fila Alertadores y probar reserva/muerte en partida real.
+- L4 (evidencia): prueba en solitario con bots de Carpet (headless, mundo del tren): la partida
+  arrancó con 4 bots; `/wathe forceRole alertador BotX` asigna en partida; al matar a un bot
+  Alertador con `/bots kill` (camino del juego), el cliente con teléfono recibe el aviso
+  `[Teléfono] Bot3: Bot3 ha muerto.` con su notificación en pantalla. Ojo: `/kill` y `/damage`
+  de vanilla NO pasan por `killPlayer` y no disparan el aviso — en partida real las muertes por
+  arma/cuchillo sí pasan por ese camino. Cómo probar en solitario: `/player <nombre> spawn`
+  (Carpet) para completar el mínimo, `/wathe forceRole medico|alertador <jugador>` para reservar
+  o forzar, `/give <jugador> wathe:phone|wathe:vitals_tablet`, `/bots kill <bot>` para la muerte.
 
 ## Log
 
