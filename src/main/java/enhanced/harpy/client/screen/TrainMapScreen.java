@@ -3,25 +3,35 @@ package enhanced.harpy.client.screen;
 import dev.doctor4t.wathe.cca.MapVariablesWorldComponent;
 import enhanced.harpy.client.TrainMapClientState;
 import enhanced.harpy.network.TrainMapPositionsPayload;
-import enhanced.harpy.network.TrainMapTexturePayload;
+import java.util.Optional;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.MapColor;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.world.Heightmap;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.world.chunk.Chunk;
 
 /**
- * The Localizador's train map. Primary view is the server-generated
- * overhead texture (block colors seen from above, like a minimap) with
- * every alive player as a nameless dot; before that texture arrives (or if
- * it never does), a schematic overhead train is drawn from the synced play
- * area instead. The viewer's own dot is cyan.
+ * The Localizador's train map: a client-rendered overhead minimap like the
+ * train-route references — biome-tinted terrain, the train seen from above
+ * with its interior exposed (roofs skipped), labeled cars, compass, grid
+ * and an info box. Every alive player is a nameless dot; the viewer's own
+ * dot is cyan. Zoom buttons (+) / (−) shrink/grow the visible bounds.
  */
 public class TrainMapScreen extends Screen {
     private static final int PANEL_W = 560;
     private static final int PANEL_H = 300;
+    private static final int MARGIN_X = 24;
+    private static final int MARGIN_Z = 84;
+    private static final int[] ZOOMS = {1, 2, 3};
     private static final String[] CAR_LABELS = {
             "screen.harpy_train_enhanced.train_map.car.locomotive",
             "screen.harpy_train_enhanced.train_map.car.crew",
@@ -32,9 +42,12 @@ public class TrainMapScreen extends Screen {
             "screen.harpy_train_enhanced.train_map.car.observation"
     };
 
-    private static TrainMapTexturePayload cachedPayload;
+    private static String cachedKey;
     private static NativeImageBackedTexture cachedTexture;
     private static Identifier cachedTextureId;
+
+    private int zoomIdx;
+    private int zoomInX, zoomInY, zoomOutX, zoomOutY;
 
     public TrainMapScreen() {
         super(Text.translatable("screen.harpy_train_enhanced.train_map.title"));
@@ -50,29 +63,57 @@ public class TrainMapScreen extends Screen {
 
         context.drawCenteredTextWithShadow(this.textRenderer, this.title.getString(), this.width / 2, y0 - 24, 0xFFFFFF);
 
-        TrainMapTexturePayload texture = TrainMapClientState.texture();
-        Identifier textureId = texture != null ? textureId(texture) : null;
+        Box box = this.playArea();
+        double centerX = (box.minX + box.maxX) / 2.0;
+        double centerZ = (box.minZ + box.maxZ) / 2.0;
+        double spanX = (box.maxX - box.minX) + MARGIN_X * 2;
+        double spanZ = (box.maxZ - box.minZ) + MARGIN_Z * 2;
+        int zoom = ZOOMS[this.zoomIdx];
+        int originX = (int) Math.floor(centerX - spanX / zoom / 2.0);
+        int originZ = (int) Math.floor(centerZ - spanZ / zoom / 2.0);
+        int mapW = (int) Math.ceil(spanX / zoom);
+        int mapH = (int) Math.ceil(spanZ / zoom);
+
+        Identifier textureId = this.overheadTexture(box, originX, originZ, mapW, mapH);
         if (textureId != null) {
             var matrices = context.getMatrices();
             matrices.push();
             matrices.translate(x0, y0, 0);
-            matrices.scale(panelW / (float) texture.width(), panelH / (float) texture.height(), 1.0F);
-            context.drawTexture(textureId, 0, 0, 0.0F, 0.0F, texture.width(), texture.height(), texture.width(), texture.height());
+            matrices.scale(panelW / (float) mapW, panelH / (float) mapH, 1.0F);
+            context.drawTexture(textureId, 0, 0, 0.0F, 0.0F, mapW, mapH, mapW, mapH);
             matrices.pop();
-            drawDots(context, x0, y0, panelW, panelH,
-                    texture.originX(), texture.originZ(), texture.width(), texture.height());
         } else {
-            Box box = this.playArea();
-            drawOverheadSchematic(context, x0, y0, panelW, panelH, box);
-            if (box != null) {
-                drawDots(context, x0, y0, panelW, panelH,
-                        box.minX, box.minZ, box.maxX - box.minX, box.maxZ - box.minZ);
-            }
+            context.fill(x0, y0, x0 + panelW, y0 + panelH, 0xFF33502F);
         }
+
+        drawGrid(context, x0, y0, panelW, panelH, originX, originZ, mapW, mapH);
+        drawCarLabels(context, x0, y0, panelW, panelH, box, originX, originZ, mapW, mapH);
+        drawDots(context, x0, y0, panelW, panelH, originX, originZ, mapW, mapH);
+        drawInfoBox(context, x0, y0);
+        drawCompassAndZoom(context, x0, y0, panelW);
 
         context.drawCenteredTextWithShadow(this.textRenderer,
                 Text.translatable("screen.harpy_train_enhanced.train_map.hint").getString(),
                 this.width / 2, y0 + panelH + 12, 0xAAAAAA);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            if (mouseX >= this.zoomInX && mouseX < this.zoomInX + 18
+                    && mouseY >= this.zoomInY && mouseY < this.zoomInY + 18
+                    && this.zoomIdx < ZOOMS.length - 1) {
+                this.zoomIdx++;
+                return true;
+            }
+            if (mouseX >= this.zoomOutX && mouseX < this.zoomOutX + 18
+                    && mouseY >= this.zoomOutY && mouseY < this.zoomOutY + 18
+                    && this.zoomIdx > 0) {
+                this.zoomIdx--;
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     private void drawDots(DrawContext context, int x0, int y0, int panelW, int panelH,
@@ -80,28 +121,161 @@ public class TrainMapScreen extends Screen {
         for (TrainMapPositionsPayload.Dot dot : TrainMapClientState.get()) {
             int px = x0 + (int) ((dot.x() - originX) / Math.max(1.0, spanX) * panelW);
             int py = y0 + (int) ((dot.z() - originZ) / Math.max(1.0, spanZ) * panelH);
-            px = Math.max(x0, Math.min(x0 + panelW - 5, px));
-            py = Math.max(y0, Math.min(y0 + panelH - 5, py));
+            if (px < x0 || px > x0 + panelW - 5 || py < y0 || py > y0 + panelH - 5) {
+                continue;
+            }
             context.fill(px - 1, py - 1, px + 5, py + 5, 0xFF141414);
             context.fill(px, py, px + 4, py + 4, dot.self() ? 0xFF55FFFF : 0xFFFFFFFF);
         }
     }
 
-    private Identifier textureId(TrainMapTexturePayload payload) {
-        if (payload == cachedPayload && cachedTextureId != null) {
+    private void drawGrid(DrawContext context, int x0, int y0, int panelW, int panelH,
+                          int originX, int originZ, int mapW, int mapH) {
+        int grid = 0x1AFFFFFF;
+        int startX = ((originX / 32) + 1) * 32;
+        for (int gx = startX; gx < originX + mapW; gx += 32) {
+            int px = x0 + (gx - originX) * panelW / mapW;
+            context.fill(px, y0, px + 1, y0 + panelH, grid);
+        }
+        int startZ = ((originZ / 32) + 1) * 32;
+        for (int gz = startZ; gz < originZ + mapH; gz += 32) {
+            int py = y0 + (gz - originZ) * panelH / mapH;
+            context.fill(x0, py, x0 + panelW, py + 1, grid);
+        }
+    }
+
+    private void drawCarLabels(DrawContext context, int x0, int y0, int panelW, int panelH,
+                               Box box, int originX, int originZ, int mapW, int mapH) {
+        int stripTop = y0 + (int) ((box.minZ - originZ) / (double) mapH * panelH);
+        int stripBot = y0 + (int) ((box.maxZ - originZ) / (double) mapH * panelH);
+        double spanX = Math.max(1.0, box.maxX - box.minX);
+        int cars = CAR_LABELS.length;
+        for (int c = 0; c < cars; c++) {
+            int cx = x0 + (int) (((c + 0.5) / cars * spanX + box.minX - originX) / mapW * panelW);
+            if (cx < x0 || cx > x0 + panelW) {
+                continue;
+            }
+            Text label = Text.translatable(CAR_LABELS[c]);
+            int textW = this.textRenderer.getWidth(label);
+            int labelY = c % 2 == 0 ? stripTop - 15 : stripBot + 4;
+            context.fill(cx - textW / 2 - 4, labelY - 3, cx + textW / 2 + 4, labelY + 11, 0xCC101010);
+            context.drawCenteredTextWithShadow(this.textRenderer, label.getString(), cx, labelY, 0xF2F2F2);
+            int lineY0 = c % 2 == 0 ? labelY + 11 : stripBot;
+            int lineY1 = c % 2 == 0 ? stripTop : labelY - 3;
+            context.fill(cx, Math.min(lineY0, lineY1), cx + 1, Math.max(lineY0, lineY1), 0xFFCCCCCC);
+        }
+    }
+
+    private void drawInfoBox(DrawContext context, int x0, int y0) {
+        if (this.client == null || this.client.player == null || this.client.world == null) {
+            return;
+        }
+        BlockPos pos = this.client.player.getBlockPos();
+        Optional<RegistryKey<Biome>> biomeKey = this.client.world.getBiome(pos).getKey();
+        String biome = biomeKey.map(k -> k.getValue().getPath()).orElse("?");
+        String mapName = Text.translatable("screen.harpy_train_enhanced.train_map.info_map").getString();
+        String biomeLabel = Text.translatable("screen.harpy_train_enhanced.train_map.info_biome", biome).getString();
+        int w = Math.max(this.textRenderer.getWidth(mapName),
+                Math.max(this.textRenderer.getWidth(biomeLabel), 110)) + 12;
+        context.fill(x0 + 8, y0 + 8, x0 + 8 + w, y0 + 44, 0xCC101216);
+        context.drawTextWithShadow(this.textRenderer, mapName, x0 + 14, y0 + 13, 0xFFFFFF);
+        context.drawTextWithShadow(this.textRenderer,
+                Text.translatable("screen.harpy_train_enhanced.train_map.info_xyz",
+                        pos.getX(), pos.getY(), pos.getZ()).getString(), x0 + 14, y0 + 24, 0xBBBBBB);
+        context.drawTextWithShadow(this.textRenderer, biomeLabel, x0 + 14, y0 + 35, 0xBBBBBB);
+    }
+
+    private void drawCompassAndZoom(DrawContext context, int x0, int y0, int panelW) {
+        int cx = x0 + panelW - 22;
+        int cy = y0 + 22;
+        context.fill(cx - 13, cy - 13, cx + 14, cy + 14, 0x99101216);
+        context.fill(cx - 1, cy - 9, cx + 2, cy + 9, 0xFFCCCCCC);
+        context.fill(cx - 9, cy - 1, cx + 10, cy + 2, 0xFF888888);
+        context.fill(cx - 3, cy - 12, cx + 4, cy - 8, 0xFFFF5555);
+        context.drawCenteredTextWithShadow(this.textRenderer, "N", cx, cy - 24, 0xFF5555);
+
+        this.zoomInX = x0 + panelW - 40;
+        this.zoomInY = cy + 18;
+        this.zoomOutX = x0 + panelW - 20;
+        this.zoomOutY = cy + 18;
+        drawZoomButton(context, this.zoomInX, this.zoomInY, "+", this.zoomIdx < ZOOMS.length - 1);
+        drawZoomButton(context, this.zoomOutX, this.zoomOutY, "−", this.zoomIdx > 0);
+    }
+
+    private void drawZoomButton(DrawContext context, int x, int y, String glyph, boolean enabled) {
+        context.fill(x, y, x + 18, y + 18, enabled ? 0xCC20242E : 0x66101216);
+        context.drawCenteredTextWithShadow(this.textRenderer, glyph, x + 9, y + 5, enabled ? 0xFFFFFF : 0x777777);
+    }
+
+    private Identifier overheadTexture(Box box, int originX, int originZ, int mapW, int mapH) {
+        String key = originX + ":" + originZ + ":" + mapW + "x" + mapH + ":"
+                + this.client.world.getRegistryKey().getValue();
+        if (key.equals(cachedKey) && cachedTextureId != null) {
             return cachedTextureId;
         }
         try {
-            NativeImage image = new NativeImage(payload.width(), payload.height(), false);
-            byte[] rgb = payload.rgb();
-            for (int y = 0; y < payload.height(); y++) {
-                for (int x = 0; x < payload.width(); x++) {
-                    int idx = (y * payload.width() + x) * 3;
-                    int color = 0xFF000000
-                            | ((rgb[idx + 2] & 0xFF) << 16)
-                            | ((rgb[idx + 1] & 0xFF) << 8)
-                            | (rgb[idx] & 0xFF);
-                    image.setColor(x, y, color);
+            int[] heights = new int[mapW * mapH];
+            int[] colors = new int[mapW * mapH];
+            int minY = Integer.MAX_VALUE;
+            int maxY = Integer.MIN_VALUE;
+            BlockPos.Mutable mutable = new BlockPos.Mutable();
+            for (int z = 0; z < mapH; z++) {
+                int worldZ = originZ + z;
+                for (int x = 0; x < mapW; x++) {
+                    int worldX = originX + x;
+                    int idx = z * mapW + x;
+                    Chunk chunk = this.client.world.getChunk(worldX >> 4, worldZ >> 4);
+                    int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(worldX & 15, worldZ & 15);
+                    boolean insideTrain = worldX >= box.minX && worldX < box.maxX
+                            && worldZ >= box.minZ && worldZ < box.maxZ;
+                    int chosenY = Math.max(this.client.world.getBottomY(), topY - 1);
+                    if (insideTrain && topY > this.client.world.getBottomY() + 4) {
+                        // Look inside: skip the roof layers into the car interior.
+                        int y = topY - 4;
+                        int guard = 0;
+                        while (y > this.client.world.getBottomY() + 1 && guard++ < 8) {
+                            mutable.set(worldX, y, worldZ);
+                            if (!this.client.world.getBlockState(mutable).isAir()) {
+                                chosenY = y;
+                                break;
+                            }
+                            y--;
+                        }
+                    }
+                    heights[idx] = chosenY;
+                    if (chosenY > this.client.world.getBottomY()) {
+                        minY = Math.min(minY, chosenY);
+                        maxY = Math.max(maxY, chosenY);
+                    }
+                    mutable.set(worldX, chosenY, worldZ);
+                    BlockState state = this.client.world.getBlockState(mutable);
+                    if (state.isAir()) {
+                        colors[idx] = 0x33502F;
+                        continue;
+                    }
+                    int tinted = this.client.getBlockColors().getColor(state, this.client.world, mutable, 0);
+                    if (tinted != -1) {
+                        colors[idx] = tinted & 0xFFFFFF;
+                    } else {
+                        MapColor mapColor = state.getMapColor(this.client.world, mutable);
+                        colors[idx] = mapColor != null ? (mapColor.color & 0xFFFFFF) : 0x33502F;
+                    }
+                }
+            }
+            NativeImage image = new NativeImage(mapW, mapH, false);
+            double range = Math.max(1.0, (double) maxY - minY);
+            for (int z = 0; z < mapH; z++) {
+                for (int x = 0; x < mapW; x++) {
+                    int idx = z * mapW + x;
+                    int shade = (int) (205 + 50 * ((heights[idx] - minY) / range));
+                    if (heights[idx] <= this.client.world.getBottomY()) {
+                        shade = 130;
+                    }
+                    int c = colors[idx];
+                    int r = Math.min(255, ((c >> 16) & 0xFF) * shade / 255);
+                    int g = Math.min(255, ((c >> 8) & 0xFF) * shade / 255);
+                    int b = Math.min(255, (c & 0xFF) * shade / 255);
+                    image.setColor(x, z, 0xFF000000 | (b << 16) | (g << 8) | r);
                 }
             }
             if (cachedTexture != null) {
@@ -110,54 +284,11 @@ public class TrainMapScreen extends Screen {
             cachedTexture = new NativeImageBackedTexture(image);
             cachedTextureId = this.client.getTextureManager()
                     .registerDynamicTexture("harpy_train_enhanced/train_map_overhead", cachedTexture);
-            cachedPayload = payload;
+            cachedKey = key;
             return cachedTextureId;
         } catch (RuntimeException e) {
             return null;
         }
-    }
-
-    private void drawOverheadSchematic(DrawContext context, int x0, int y0, int w, int h, Box box) {
-        context.fill(x0, y0, x0 + w, y0 + h, 0xFF33502F);
-        context.fill(x0, y0 + h / 2, x0 + w, y0 + h, 0xFF2C452A);
-        int gridColor = 0x22FFFFFF;
-        if (box != null) {
-            for (int gx = 0; gx <= 12; gx++) {
-                int px = x0 + gx * w / 12;
-                context.fill(px, y0, px + 1, y0 + h, gridColor);
-            }
-            for (int gz = 0; gz <= 4; gz++) {
-                int py = y0 + gz * h / 4;
-                context.fill(x0, py, x0 + w, py + 1, gridColor);
-            }
-        }
-
-        int trainY0 = y0 + h * 22 / 100;
-        int trainY1 = y0 + h * 78 / 100;
-        context.fill(x0, trainY0, x0 + w, trainY1, 0xFF6B4A2F);
-        context.fill(x0, trainY0, x0 + w, trainY0 + 3, 0xFF3E2A18);
-        context.fill(x0, trainY1 - 3, x0 + w, trainY1, 0xFF3E2A18);
-        int midY = (trainY0 + trainY1) / 2;
-        context.fill(x0, midY - 1, x0 + w, midY + 1, 0xFF8A6A45);
-        for (int wx = x0 + 6; wx < x0 + w - 8; wx += 14) {
-            context.fill(wx, trainY0 + 5, wx + 7, trainY0 + 10, 0xFFCFE8FF);
-            context.fill(wx, trainY1 - 10, wx + 7, trainY1 - 5, 0xFFCFE8FF);
-        }
-        int cars = CAR_LABELS.length;
-        for (int c = 0; c <= cars; c++) {
-            int px = x0 + c * w / cars;
-            context.fill(px, trainY0, px + 2, trainY1, 0xFF2A1D10);
-        }
-        for (int c = 0; c < cars; c++) {
-            int cx = x0 + (2 * c + 1) * w / (2 * cars);
-            Text label = Text.translatable(CAR_LABELS[c]);
-            int labelY = c % 2 == 0 ? trainY0 - 16 : trainY1 + 6;
-            context.drawCenteredTextWithShadow(this.textRenderer, label.getString(), cx, labelY, 0xE8E8E8);
-        }
-        int cx = x0 + w - 14;
-        context.drawCenteredTextWithShadow(this.textRenderer, "N", cx, y0 - 24, 0xFF5555);
-        context.fill(cx - 1, y0 + 2, cx + 2, y0 + 14, 0xFFCCCCCC);
-        context.fill(cx - 4, y0 + 2, cx + 5, y0 + 4, 0xFFCCCCCC);
     }
 
     private Box playArea() {

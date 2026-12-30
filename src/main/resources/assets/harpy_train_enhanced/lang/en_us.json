@@ -8,5 +8,8 @@
   "screen.harpy_train_enhanced.train_map.car.dining": "Dining Car",
   "screen.harpy_train_enhanced.train_map.car.sleeping": "Sleeping Quarters",
   "screen.harpy_train_enhanced.train_map.car.cargo": "Cargo Bay",
-  "screen.harpy_train_enhanced.train_map.car.observation": "Observation"
+  "screen.harpy_train_enhanced.train_map.car.observation": "Observation",
+  "screen.harpy_train_enhanced.train_map.info_map": "MAP: TRAIN",
+  "screen.harpy_train_enhanced.train_map.info_xyz": "XYZ: %s, %s, %s",
+  "screen.harpy_train_enhanced.train_map.info_biome": "Biome: %s"
 }
