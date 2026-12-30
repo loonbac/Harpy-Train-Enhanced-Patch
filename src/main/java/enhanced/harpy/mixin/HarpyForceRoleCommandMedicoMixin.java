@@ -72,7 +72,7 @@ public abstract class HarpyForceRoleCommandMedicoMixin {
     }
 
     @Inject(method = "applyNow", at = @At("TAIL"), remap = false)
-    private static void harpyEnhanced$giveMedicoTablet(GameWorldComponent game, ServerPlayerEntity player, Role role) {
+    private static void harpyEnhanced$giveMedicoTablet(GameWorldComponent game, ServerPlayerEntity player, Role role, CallbackInfo ci) {
         if (role != MedicoRole.MEDICO) {
             return;
         }
