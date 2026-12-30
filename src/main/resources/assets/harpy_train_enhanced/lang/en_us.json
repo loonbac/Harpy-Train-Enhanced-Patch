@@ -12,5 +12,6 @@
   "screen.harpy_train_enhanced.train_map.car.generic": "Car %s",
   "screen.harpy_train_enhanced.train_map.info_map": "MAP: TRAIN",
   "screen.harpy_train_enhanced.train_map.info_xyz": "XYZ: %s, %s, %s",
-  "screen.harpy_train_enhanced.train_map.info_biome": "Biome: %s"
+  "screen.harpy_train_enhanced.train_map.info_biome": "Biome: %s",
+  "screen.harpy_train_enhanced.train_map.controls": "Tab: peek at the game · E: close"
 }
