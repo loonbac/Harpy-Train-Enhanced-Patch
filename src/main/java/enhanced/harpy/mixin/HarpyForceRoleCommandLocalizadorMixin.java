@@ -71,7 +71,6 @@ public abstract class HarpyForceRoleCommandLocalizadorMixin {
         if (role != LocalizadorRole.LOCALIZADOR) {
             return;
         }
-        enhanced.harpy.localizador.TrainMapTextureService.sendTo(player);
         for (int i = 0; i < player.getInventory().size(); i++) {
             if (player.getInventory().getStack(i).isOf(TrainMapItem.ITEM)) {
                 return;
