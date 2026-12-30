@@ -10,10 +10,14 @@ import enhanced.harpy.medico.MedicoRole;
 import enhanced.harpy.network.TrainMapPositionsPayload;
 import enhanced.harpy.network.TrainMapTexturePayload;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
@@ -21,6 +25,8 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 
 public class EnhancedMod implements ModInitializer {
+    private static final Set<UUID> TEXTURE_SENT = new HashSet<>();
+
     @Override
     public void onInitialize() {
         // Referencing the class runs its static initializer, which registers
@@ -38,6 +44,7 @@ public class EnhancedMod implements ModInitializer {
 
         PayloadTypeRegistry.playS2C().register(TrainMapPositionsPayload.ID, TrainMapPositionsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(TrainMapTexturePayload.ID, TrainMapTexturePayload.CODEC);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> TEXTURE_SENT.remove(handler.player.getUuid()));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTicks() % 10 != 0) {
                 return;
@@ -55,6 +62,9 @@ public class EnhancedMod implements ModInitializer {
                     }
                     dots.add(new TrainMapPositionsPayload.Dot(
                             (float) other.getX(), (float) other.getZ(), other == viewer));
+                }
+                if (TEXTURE_SENT.add(viewer.getUuid())) {
+                    enhanced.harpy.localizador.TrainMapTextureService.sendTo(viewer);
                 }
                 ServerPlayNetworking.send(viewer, new TrainMapPositionsPayload(dots));
             }
