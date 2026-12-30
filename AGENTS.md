@@ -23,6 +23,7 @@ revisión nativa y entrega están en el `AGENTS.md` global y no se repiten aquí
   | Ruta | Responsabilidad | API pública |
   | :--- | :--- | :--- |
   | `src/main/java/enhanced/harpy/medico/` | Rol Médico: registro, configuración N y bloqueo de la tableta | `EnhancedMod`, `MedicoRole` |
+  | `src/main/java/enhanced/harpy/alertador/` | Rol Alertador: registro, configuración N, reserva, teléfono al asignar y aviso por teléfono al morir | `AlertadorRole` |
 
 - **No editar a mano:** `libs/*.jar` (jars originales de terceros) ni
   `reference/decompiled/` (salida del decompilador Vineflower, en `.gitignore`;

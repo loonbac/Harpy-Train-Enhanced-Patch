@@ -12,10 +12,16 @@
     "HarpyAnnouncementMedicoMixin",
     "HarpyPlayerShopMedicoMixin",
     "ScoreboardRoleSelectorMedicoMixin",
-    "HarpyForceRoleCommandMedicoMixin"
+    "HarpyForceRoleCommandMedicoMixin",
+    "MurderGameModeAlertadorMixin",
+    "HarpyMurderGameModeAlertadorMixin",
+    "HarpyForceRoleCommandAlertadorMixin",
+    "PhoneServiceAlertadorMixin",
+    "HarpyGameFunctionsAlertadorMixin"
   ],
   "client": [
-    "LobbyScreenMedicoMixin"
+    "LobbyScreenMedicoMixin",
+    "LobbyScreenAlertadorMixin"
   ],
   "injectors": {
     "defaultRequire": 1

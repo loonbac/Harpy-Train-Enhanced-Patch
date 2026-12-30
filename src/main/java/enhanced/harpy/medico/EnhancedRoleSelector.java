@@ -10,4 +10,6 @@ import java.util.UUID;
  */
 public interface EnhancedRoleSelector {
     List<UUID> getForcedMedicos();
+
+    List<UUID> getForcedAlertadores();
 }
