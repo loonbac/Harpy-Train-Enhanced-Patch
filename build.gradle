@@ -1,0 +1,123 @@
+// Loom 1.7.4 no publica artefacto marcador en el portal de plugins:
+// se carga por classpath (metodo clasico), igual que en harpy-trainer.
+buildscript {
+    repositories {
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'net.fabricmc:fabric-loom:1.7.4'
+    }
+}
+
+apply plugin: 'fabric-loom'
+apply plugin: 'maven-publish'
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Wathe y Harpy Express traen dependencias anidadas (jiJ) que tambien se
+// necesitan para compilar: se extraen copias a build/ sin tocar libs/.
+def nestedModsDir = layout.projectDirectory.dir(".gradle/harpy-enhanced-mods/nested").asFile
+nestedModsDir.mkdirs()
+copy {
+    from(zipTree("libs/wathe-1.4.1-1.21.1.jar")) {
+        include "META-INF/jars/*.jar"
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    from(zipTree("libs/harpy-express-1.0.18.jar")) {
+        include "META-INF/jars/*.jar"
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into nestedModsDir
+}
+
+// Los jars de libs/ declaran Fabric-Loom-Version 1.13.6; Loom 1.7.4 rechaza
+// versiones posteriores. Se usan copias en .gradle/ con esa cabecera retirada.
+def sanitizedModsDir = layout.projectDirectory.dir(".gradle/harpy-enhanced-mods/sanitized").asFile
+sanitizedModsDir.mkdirs()
+def sanitizeModJar = { String fileName ->
+    def source = file("libs/${fileName}")
+    def target = new File(sanitizedModsDir, fileName)
+    new java.util.jar.JarFile(source).withCloseable { jar ->
+        new java.util.jar.JarOutputStream(new FileOutputStream(target)).withCloseable { out ->
+            jar.entries().each { entry ->
+                def outEntry = new java.util.jar.JarEntry(entry.name)
+                outEntry.time = entry.time
+                out.putNextEntry(outEntry)
+                if (entry.name == "META-INF/MANIFEST.MF") {
+                    def manifest = new java.util.jar.Manifest(jar.getInputStream(entry))
+                    manifest.mainAttributes.remove(new java.util.jar.Attributes.Name("Fabric-Loom-Version"))
+                    def buffer = new ByteArrayOutputStream()
+                    manifest.write(buffer)
+                    out.write(buffer.toByteArray())
+                } else {
+                    jar.getInputStream(entry).transferTo(out)
+                }
+                out.closeEntry()
+            }
+        }
+    }
+    return target
+}
+def watheModJar = sanitizeModJar("wathe-1.4.1-1.21.1.jar")
+def harpyExpressModJar = sanitizeModJar("harpy-express-1.0.18.jar")
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    compileOnly "io.github.llamalad7:mixinextras-fabric:0.4.1"
+    // Solo compilacion: Wathe y Harpy Express aportan sus clases en runtime
+    // (la instancia). Este mod nunca embebe ni modifica sus jars.
+    modCompileOnly files(watheModJar)
+    modCompileOnly files(harpyExpressModJar)
+    modCompileOnly fileTree(dir: nestedModsDir, include: "*.jar")
+}
+
+processResources {
+    inputs.property "version", project.version
+    filteringCharset "UTF-8"
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 21
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
+}

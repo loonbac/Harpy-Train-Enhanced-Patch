@@ -1,0 +1,13 @@
+{
+  "hud.wathe.role.medico": "Médico",
+  "results.role.medico": "Médico",
+  "announcement.role.medico": "¡Médico!",
+  "announcement.title.medico": "El tren tiene un médico",
+  "announcement.goal.medico": "Usa la tableta de signos vitales para vigilar a los pasajeros",
+  "announcement.goals.medico": "Usa la tableta de signos vitales para vigilar a los pasajeros",
+  "announcement.win.medico": "¡Los pasajeros sobreviven!",
+  "screen.wathe.lobby.host.medicos": "Médicos",
+  "screen.wathe.lobby.host.medico.off": "0 - Apagado",
+  "screen.wathe.lobby.host.medico.on": "%s - Activo",
+  "screen.wathe.shop.reason.medico": "La tableta de signos vitales no está disponible"
+}

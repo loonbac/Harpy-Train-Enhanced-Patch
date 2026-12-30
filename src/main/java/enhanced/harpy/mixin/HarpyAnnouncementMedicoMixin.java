@@ -1,0 +1,22 @@
+package enhanced.harpy.mixin;
+
+import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.client.gui.RoleAnnouncementTexts;
+import dev.doctor4t.wathe.game.gamemode.HarpyMurderGameMode;
+import enhanced.harpy.medico.MedicoRole;
+import net.minecraft.server.network.ServerPlayerEntity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(HarpyMurderGameMode.class)
+public abstract class HarpyAnnouncementMedicoMixin {
+    @Inject(method = "getAnnouncement", at = @At("HEAD"), cancellable = true, remap = false)
+    private static void harpyEnhanced$medicoAnnouncement(GameWorldComponent gameComponent, ServerPlayerEntity player,
+                                                         CallbackInfoReturnable<RoleAnnouncementTexts.RoleAnnouncementText> cir) {
+        if (gameComponent.isRole(player, MedicoRole.MEDICO)) {
+            cir.setReturnValue(MedicoRole.TEXT);
+        }
+    }
+}

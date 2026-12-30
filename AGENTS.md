@@ -6,22 +6,27 @@ revisión nativa y entrega están en el `AGENTS.md` global y no se repiten aquí
 
 ## 0. Mapa de este repositorio (rellenar por repo)
 
-- **Stack:** <!-- lenguaje, framework, gestor de paquetes -->
+- **Stack:** Java 21, Minecraft 1.21.1, Fabric Loader, Fabric Loom 1.7.4 (Gradle),
+  Yarn `1.21.1+build.3`, Fabric API. Mismo molde que el mod compañero `harpy-trainer`.
+  Dependencias de compilación (no embebidas): `libs/wathe-1.4.1-1.21.1.jar` y
+  `libs/harpy-express-1.0.18.jar`, copiados de la instancia de PrismLauncher.
 - **Comandos:**
-  - Prueba de un archivo: `<!-- comando -->`
-  - Pruebas completas: `<!-- comando -->`
-  - Lint / tipos: `<!-- comando -->`
-  - Build: `<!-- comando -->`
-- **Checks:** <!-- linter y archivo de configuración; reglas propias y dónde viven; CI -->
-- **CI local:** `ci/ci-local` (sección 9). <!-- qué queda en CI remoto porque no corre en Linux, y por qué -->
-  (si no hay, ver sección 7, paso 2)
-- **Módulos:**
+  - Compilar: `./gradlew compileJava`
+  - Build completo: `./gradlew build`
+  - Cliente de prueba: `./gradlew runClient`
+  - Sin suite de pruebas: la verificación es compilación + arranque en la instancia.
+- **Checks:** `javac` de Loom (tipos y mixins). La decompilación de referencia es
+  evidencia de lectura, no código del proyecto.
+- **CI local:** sin `ci/ci-local` todavía (ver sección 9 para adoptarlo).
+- **Módulos:** una rebanada por caso de uso bajo el paquete `enhanced.harpy`.
 
   | Ruta | Responsabilidad | API pública |
   | :--- | :--- | :--- |
-  | `src/modules/<modulo>/` | <!-- una frase --> | `public.*` |
+  | `src/main/java/enhanced/harpy/medico/` | Rol Médico: registro, configuración N y bloqueo de la tableta | `EnhancedMod`, `MedicoRole` |
 
-- **No editar a mano:** <!-- código generado (y comando para regenerarlo), migraciones aplicadas, vendor -->
+- **No editar a mano:** `libs/*.jar` (jars originales de terceros) ni
+  `reference/decompiled/` (salida del decompilador Vineflower, en `.gitignore`;
+  regenerar desde los jars de la instancia).
 
 Si el mapa está incompleto o es incorrecto, corregirlo en el mismo cambio que lo descubre.
 

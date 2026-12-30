@@ -1,0 +1,13 @@
+package enhanced.harpy;
+
+import enhanced.harpy.medico.MedicoRole;
+import net.fabricmc.api.ModInitializer;
+
+public class EnhancedMod implements ModInitializer {
+    @Override
+    public void onInitialize() {
+        // Referencing the class runs its static initializer, which registers
+        // the Medico role and its announcement text with Wathe.
+        MedicoRole.touch();
+    }
+}

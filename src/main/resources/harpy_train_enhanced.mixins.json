@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "package": "enhanced.harpy.mixin",
+  "refmap": "harpy_train_enhanced.refmap.json",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "GameWorldComponentMedicoMixin",
+    "LobbyHostPayloadMedicoMixin",
+    "LobbyHostMedicoMixin",
+    "HarpyMurderGameModeMedicoMixin",
+    "MurderGameModeMedicoMixin",
+    "HarpyAnnouncementMedicoMixin",
+    "HarpyPlayerShopMedicoMixin",
+    "ScoreboardRoleSelectorMedicoMixin",
+    "HarpyForceRoleCommandMedicoMixin"
+  ],
+  "client": [
+    "LobbyScreenMedicoMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
