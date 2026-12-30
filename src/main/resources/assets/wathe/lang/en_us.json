@@ -1,0 +1,13 @@
+{
+  "hud.wathe.role.medico": "Medic",
+  "results.role.medico": "Medic",
+  "announcement.role.medico": "Medic!",
+  "announcement.title.medico": "The train has a medic",
+  "announcement.goal.medico": "Use the vitals tablet to keep an eye on the passengers",
+  "announcement.goals.medico": "Use the vitals tablet to keep an eye on the passengers",
+  "announcement.win.medico": "The passengers survive!",
+  "screen.wathe.lobby.host.medicos": "Medics",
+  "screen.wathe.lobby.host.medico.off": "0 - Disabled",
+  "screen.wathe.lobby.host.medico.on": "%s - Enabled",
+  "screen.wathe.shop.reason.medico": "The vitals tablet is unavailable"
+}
