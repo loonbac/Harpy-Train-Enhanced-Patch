@@ -54,3 +54,9 @@ las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades i
   nombres intermediary (`Lnet/minecraft/class_3218;`) en ambos mixins de asignación
   (commits bd6e8a6 y 8837798); jar recompilado y recopiado a la instancia. Reintento pendiente
   del usuario.
+- L7 (evidencia): segundo intento — el juego abrió pero crasheó al entrar al mundo
+  (`crash-2026-12-29_21.14.25`): `@Shadow field field_22787 was not located` en
+  `LobbyScreenMedicoMixin`, aun con refmap. Los `@Shadow` heredados de `Screen` no resuelven
+  contra LobbyScreen; eliminados: `client` sustituido por `MinecraftClient.getInstance()` y
+  `hostRows` por acceso reflexivo al campo propio (commit 59f456e). Jar recopiado a la instancia;
+  tercer intento pendiente del usuario.
