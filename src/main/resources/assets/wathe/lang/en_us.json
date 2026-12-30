@@ -30,5 +30,15 @@
   "announcement.win.ingeniero": "The passengers survive!",
   "screen.wathe.lobby.host.ingenieros": "Engineers",
   "screen.wathe.lobby.host.ingeniero.off": "0 - Disabled",
-  "screen.wathe.lobby.host.ingeniero.on": "%s - Enabled"
+  "screen.wathe.lobby.host.ingeniero.on": "%s - Enabled",
+  "hud.wathe.role.localizador": "Locator",
+  "results.role.localizador": "Locator",
+  "announcement.role.localizador": "Locator!",
+  "announcement.title.localizador": "The train has a locator",
+  "announcement.goal.localizador": "Your map shows every passenger as a dot",
+  "announcement.goals.localizador": "Your map shows every passenger as a dot",
+  "announcement.win.localizador": "The passengers survive!",
+  "screen.wathe.lobby.host.localizadores": "Locators",
+  "screen.wathe.lobby.host.localizador.off": "0 - Disabled",
+  "screen.wathe.lobby.host.localizador.on": "%s - Enabled"
 }

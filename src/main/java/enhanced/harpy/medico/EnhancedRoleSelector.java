@@ -14,4 +14,6 @@ public interface EnhancedRoleSelector {
     List<UUID> getForcedAlertadores();
 
     List<UUID> getForcedIngenieros();
+
+    List<UUID> getForcedLocalizadores();
 }

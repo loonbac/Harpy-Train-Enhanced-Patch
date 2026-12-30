@@ -17,4 +17,8 @@ public interface EnhancedGameWorld {
     int getIngenieroCount();
 
     void setIngenieroCount(int ingenieroCount);
+
+    int getLocalizadorCount();
+
+    void setLocalizadorCount(int localizadorCount);
 }

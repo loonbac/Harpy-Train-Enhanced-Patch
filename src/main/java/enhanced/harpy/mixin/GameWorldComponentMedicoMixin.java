@@ -51,12 +51,26 @@ public abstract class GameWorldComponentMedicoMixin implements EnhancedGameWorld
         this.harpyEnhanced$ingenieroCount = ingenieroCount;
     }
 
+    @Unique
+    private int harpyEnhanced$localizadorCount;
+
+    @Override
+    public int getLocalizadorCount() {
+        return this.harpyEnhanced$localizadorCount;
+    }
+
+    @Override
+    public void setLocalizadorCount(int localizadorCount) {
+        this.harpyEnhanced$localizadorCount = localizadorCount;
+    }
+
     // Persisted (and synced to clients) next to Harpy's own counts.
     @Inject(method = "writeToNbt", at = @At("TAIL"), remap = false)
     private void harpyEnhanced$writeMedicoCount(NbtCompound nbt, RegistryWrapper.WrapperLookup registries, CallbackInfo ci) {
         nbt.putInt("harpyEnhancedMedicoCount", this.harpyEnhanced$medicoCount);
         nbt.putInt("harpyEnhancedAlertadorCount", this.harpyEnhanced$alertadorCount);
         nbt.putInt("harpyEnhancedIngenieroCount", this.harpyEnhanced$ingenieroCount);
+        nbt.putInt("harpyEnhancedLocalizadorCount", this.harpyEnhanced$localizadorCount);
     }
 
     @Inject(method = "readFromNbt", at = @At("TAIL"), remap = false)
@@ -64,5 +78,6 @@ public abstract class GameWorldComponentMedicoMixin implements EnhancedGameWorld
         this.harpyEnhanced$medicoCount = nbt.getInt("harpyEnhancedMedicoCount");
         this.harpyEnhanced$alertadorCount = nbt.getInt("harpyEnhancedAlertadorCount");
         this.harpyEnhanced$ingenieroCount = nbt.getInt("harpyEnhancedIngenieroCount");
+        this.harpyEnhanced$localizadorCount = nbt.getInt("harpyEnhancedLocalizadorCount");
     }
 }

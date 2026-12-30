@@ -25,6 +25,7 @@ revisión nativa y entrega están en el `AGENTS.md` global y no se repiten aquí
   | `src/main/java/enhanced/harpy/medico/` | Rol Médico: registro, configuración N y bloqueo de la tableta | `EnhancedMod`, `MedicoRole` |
   | `src/main/java/enhanced/harpy/alertador/` | Rol Alertador: registro, configuración N, reserva, teléfono al asignar y aviso por teléfono al morir | `AlertadorRole` |
   | `src/main/java/enhanced/harpy/ingeniero/` | Rol Ingeniero: acceso a las alcantarillas sin features de asesino | `IngenieroRole` |
+  | `src/main/java/enhanced/harpy/localizador/` | Rol Localizador: item mapa, pantalla y puntos de jugadores | `LocalizadorRole`, `TrainMapItem` |
 
 - **No editar a mano:** `libs/*.jar` (jars originales de terceros) ni
   `reference/decompiled/` (salida del decompilador Vineflower, en `.gitignore`;

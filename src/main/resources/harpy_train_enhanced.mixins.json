@@ -21,12 +21,16 @@
     "MurderGameModeIngenieroMixin",
     "HarpyMurderGameModeIngenieroMixin",
     "HarpyForceRoleCommandIngenieroMixin",
-    "VentServiceIngenieroMixin"
+    "VentServiceIngenieroMixin",
+    "MurderGameModeLocalizadorMixin",
+    "HarpyMurderGameModeLocalizadorMixin",
+    "HarpyForceRoleCommandLocalizadorMixin"
   ],
   "client": [
     "LobbyScreenMedicoMixin",
     "LobbyScreenAlertadorMixin",
-    "LobbyScreenIngenieroMixin"
+    "LobbyScreenIngenieroMixin",
+    "LobbyScreenLocalizadorMixin"
   ],
   "injectors": {
     "defaultRequire": 1

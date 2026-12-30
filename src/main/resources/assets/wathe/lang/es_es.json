@@ -30,5 +30,15 @@
   "announcement.win.ingeniero": "¡Los pasajeros sobreviven!",
   "screen.wathe.lobby.host.ingenieros": "Ingenieros",
   "screen.wathe.lobby.host.ingeniero.off": "0 - Apagado",
-  "screen.wathe.lobby.host.ingeniero.on": "%s - Activo"
+  "screen.wathe.lobby.host.ingeniero.on": "%s - Activo",
+  "hud.wathe.role.localizador": "Localizador",
+  "results.role.localizador": "Localizador",
+  "announcement.role.localizador": "¡Localizador!",
+  "announcement.title.localizador": "El tren tiene un localizador",
+  "announcement.goal.localizador": "Tu mapa muestra a todos los pasajeros como puntos",
+  "announcement.goals.localizador": "Tu mapa muestra a todos los pasajeros como puntos",
+  "announcement.win.localizador": "¡Los pasajeros sobreviven!",
+  "screen.wathe.lobby.host.localizadores": "Localizadores",
+  "screen.wathe.lobby.host.localizador.off": "0 - Apagado",
+  "screen.wathe.lobby.host.localizador.on": "%s - Activo"
 }

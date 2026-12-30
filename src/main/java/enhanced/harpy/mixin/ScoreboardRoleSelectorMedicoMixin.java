@@ -46,6 +46,14 @@ public abstract class ScoreboardRoleSelectorMedicoMixin implements EnhancedRoleS
         return this.harpyEnhanced$forcedIngenieros;
     }
 
+    @Unique
+    private final List<UUID> harpyEnhanced$forcedLocalizadores = new ArrayList<>();
+
+    @Override
+    public List<UUID> getForcedLocalizadores() {
+        return this.harpyEnhanced$forcedLocalizadores;
+    }
+
     @Inject(method = "writeToNbt", at = @At("TAIL"), remap = false)
     private void harpyEnhanced$writeForcedMedicos(NbtCompound tag, RegistryWrapper.WrapperLookup registryLookup, CallbackInfo ci) {
         NbtList forcedMedicos = new NbtList();
@@ -69,6 +77,13 @@ public abstract class ScoreboardRoleSelectorMedicoMixin implements EnhancedRoleS
             forcedIngenieros.add(compound);
         }
         tag.put("forcedIngenieros", forcedIngenieros);
+        NbtList forcedLocalizadores = new NbtList();
+        for (UUID uuid : this.harpyEnhanced$forcedLocalizadores) {
+            NbtCompound compound = new NbtCompound();
+            compound.putUuid("uuid", uuid);
+            forcedLocalizadores.add(compound);
+        }
+        tag.put("forcedLocalizadores", forcedLocalizadores);
     }
 
     @Inject(method = "readFromNbt", at = @At("TAIL"), remap = false)
@@ -92,6 +107,13 @@ public abstract class ScoreboardRoleSelectorMedicoMixin implements EnhancedRoleS
             NbtCompound compound = (NbtCompound) element;
             if (compound.containsUuid("uuid")) {
                 this.harpyEnhanced$forcedIngenieros.add(compound.getUuid("uuid"));
+            }
+        }
+        this.harpyEnhanced$forcedLocalizadores.clear();
+        for (NbtElement element : tag.getList("forcedLocalizadores", NbtElement.COMPOUND_TYPE)) {
+            NbtCompound compound = (NbtCompound) element;
+            if (compound.containsUuid("uuid")) {
+                this.harpyEnhanced$forcedLocalizadores.add(compound.getUuid("uuid"));
             }
         }
     }
