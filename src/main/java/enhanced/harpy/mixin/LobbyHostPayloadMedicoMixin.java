@@ -36,7 +36,8 @@ public abstract class LobbyHostPayloadMedicoMixin implements MedicoPayloadCount 
 
     @ModifyReturnValue(method = "read", at = @At("RETURN"), remap = false)
     private static LobbyHostPayload harpyEnhanced$readMedicoCount(LobbyHostPayload original, PacketByteBuf buffer) {
-        ((MedicoPayloadCount) (Object) original).setMedicoCount(buffer.readInt());
+        int medicoCount = buffer.readableBytes() >= 4 ? buffer.readInt() : 0;
+        ((MedicoPayloadCount) (Object) original).setMedicoCount(medicoCount);
         return original;
     }
 }

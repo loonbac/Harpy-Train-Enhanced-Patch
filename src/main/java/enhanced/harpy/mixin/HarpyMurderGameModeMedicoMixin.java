@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class HarpyMurderGameModeMedicoMixin {
     @Inject(method = "assignRolesAndGetKillerCount", remap = false,
             at = @At(value = "INVOKE",
-                    target = "Ldev/doctor4t/wathe/game/gamemode/HarpyMurderGameMode;assignShapeshifters(Lnet/minecraft/class_3218;Ljava/util/List;Ldev/doctor4t/wathe/cca/GameWorldComponent;)V"))
+                    target = "Ldev/doctor4t/wathe/game/gamemode/HarpyMurderGameMode;assignShapeshifters(Lnet/minecraft/class_3218;Ldev/doctor4t/wathe/cca/GameWorldComponent;Ljava/util/List;)V"))
     private static void harpyEnhanced$assignMedicos(ServerWorld world, List<ServerPlayerEntity> players,
                                                     GameWorldComponent gameComponent, CallbackInfoReturnable<Integer> cir) {
         MedicoAssignment.assign(world, gameComponent, players);
