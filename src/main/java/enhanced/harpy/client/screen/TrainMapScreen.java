@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.BlockRenderType;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.texture.AbstractTexture;
@@ -165,6 +166,12 @@ public class TrainMapScreen extends Screen {
     private void drawCompassAndZoom(DrawContext context, int rightX, int y0) {
         int compass = 48;
         int cx = rightX - compass - 8;
+        int discCx = cx + compass / 2;
+        int discCy = y0 + 4 + compass / 2;
+        for (int dy = -26; dy <= 26; dy++) {
+            int half = (int) Math.sqrt(26 * 26 - dy * dy);
+            context.fill(discCx - half, discCy + dy, discCx + half + 1, discCy + dy + 1, 0x99101216);
+        }
         context.drawTexture(Identifier.of("harpy_train_enhanced", "textures/gui/compass.png"),
                 cx, y0 + 4, 0.0F, 0.0F, compass, compass, compass, compass);
         this.zoomInX = rightX - 44;
@@ -188,6 +195,10 @@ public class TrainMapScreen extends Screen {
      * Inside the train, roof layers are skipped to the first interior
      * surface with air above it.
      */
+    private static boolean skipBlock(BlockState state) {
+        return state.isAir() || state.getRenderType() == BlockRenderType.INVISIBLE;
+    }
+
     private Identifier overheadTexture(Box box, int originX, int originZ, int mapW, int mapH) {
         String key = originX + ":" + originZ + ":" + mapW + "x" + mapH + ":"
                 + this.client.world.getRegistryKey().getValue();
@@ -212,14 +223,27 @@ public class TrainMapScreen extends Screen {
                     if (insideTrain && topY > this.client.world.getBottomY() + 4) {
                         for (int y = topY - 4; y > this.client.world.getBottomY(); y--) {
                             mutable.set(worldX, y, worldZ);
-                            if (this.client.world.getBlockState(mutable).isAir()) {
+                            if (skipBlock(this.client.world.getBlockState(mutable))) {
                                 continue;
                             }
                             mutable.set(worldX, y + 1, worldZ);
-                            if (this.client.world.getBlockState(mutable).isAir()) {
+                            if (skipBlock(this.client.world.getBlockState(mutable))) {
                                 chosenY = y;
                                 break;
                             }
+                        }
+                    }
+                    {
+                        int guardDown = 0;
+                        while (guardDown++ < 8) {
+                            mutable.set(worldX, chosenY, worldZ);
+                            if (!skipBlock(this.client.world.getBlockState(mutable))) {
+                                break;
+                            }
+                            if (chosenY <= this.client.world.getBottomY() + 1) {
+                                break;
+                            }
+                            chosenY--;
                         }
                     }
                     heights[idx] = chosenY;
@@ -346,7 +370,7 @@ public class TrainMapScreen extends Screen {
                 for (int tx = 0; tx < TILE; tx++) {
                     int px = waterStillImage.getColor((2 * tx + 1) * sw / (2 * TILE), (2 * ty + 1) * sh / (2 * TILE));
                     if ((px >>> 24) >= 16) {
-                        tile[ty * TILE + tx] = px & 0xFFFFFF;
+                        tile[ty * TILE + tx] = ((px & 0xFF) << 16) | (px & 0xFF00) | ((px >>> 16) & 0xFF);
                     }
                 }
             }
@@ -373,7 +397,7 @@ public class TrainMapScreen extends Screen {
             for (int tx = 0; tx < TILE; tx++) {
                 int px = image.getColor((2 * tx + 1) * sw / (2 * TILE), (2 * ty + 1) * sh / (2 * TILE));
                 if ((px >>> 24) >= 16) {
-                    tile[ty * TILE + tx] = px & 0xFFFFFF;
+                    tile[ty * TILE + tx] = ((px & 0xFF) << 16) | (px & 0xFF00) | ((px >>> 16) & 0xFF);
                 }
             }
         }
