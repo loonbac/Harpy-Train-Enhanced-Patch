@@ -12,4 +12,6 @@ public interface EnhancedRoleSelector {
     List<UUID> getForcedMedicos();
 
     List<UUID> getForcedAlertadores();
+
+    List<UUID> getForcedIngenieros();
 }

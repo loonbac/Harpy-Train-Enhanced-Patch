@@ -1,6 +1,7 @@
 package enhanced.harpy;
 
 import enhanced.harpy.alertador.AlertadorRole;
+import enhanced.harpy.ingeniero.IngenieroRole;
 import enhanced.harpy.medico.MedicoRole;
 import net.fabricmc.api.ModInitializer;
 
@@ -12,5 +13,7 @@ public class EnhancedMod implements ModInitializer {
         MedicoRole.touch();
         // Same for the Alertador role and its announcement text.
         AlertadorRole.touch();
+        // Same for the Ingeniero role and its announcement text.
+        IngenieroRole.touch();
     }
 }

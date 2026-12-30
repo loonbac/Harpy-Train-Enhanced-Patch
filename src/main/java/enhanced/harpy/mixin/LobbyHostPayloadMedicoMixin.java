@@ -42,10 +42,24 @@ public abstract class LobbyHostPayloadMedicoMixin implements MedicoPayloadCount 
         this.harpyEnhanced$alertadorCount = alertadorCount;
     }
 
+    @Unique
+    private int harpyEnhanced$ingenieroCount;
+
+    @Override
+    public int getIngenieroCount() {
+        return this.harpyEnhanced$ingenieroCount;
+    }
+
+    @Override
+    public void setIngenieroCount(int ingenieroCount) {
+        this.harpyEnhanced$ingenieroCount = ingenieroCount;
+    }
+
     @Inject(method = "write", at = @At("TAIL"), remap = false)
     private void harpyEnhanced$writeMedicoCount(PacketByteBuf buffer, CallbackInfo ci) {
         buffer.writeInt(this.harpyEnhanced$medicoCount);
         buffer.writeInt(this.harpyEnhanced$alertadorCount);
+        buffer.writeInt(this.harpyEnhanced$ingenieroCount);
     }
 
     @ModifyReturnValue(method = "read", at = @At("RETURN"), remap = false)
@@ -54,6 +68,8 @@ public abstract class LobbyHostPayloadMedicoMixin implements MedicoPayloadCount 
         ((MedicoPayloadCount) (Object) original).setMedicoCount(medicoCount);
         int alertadorCount = buffer.readableBytes() >= 4 ? buffer.readInt() : 0;
         ((MedicoPayloadCount) (Object) original).setAlertadorCount(alertadorCount);
+        int ingenieroCount = buffer.readableBytes() >= 4 ? buffer.readInt() : 0;
+        ((MedicoPayloadCount) (Object) original).setIngenieroCount(ingenieroCount);
         return original;
     }
 }
