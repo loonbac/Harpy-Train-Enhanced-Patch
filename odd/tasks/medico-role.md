@@ -14,14 +14,14 @@ Harpy Express. Decompilación acotada en `reference/decompiled/` (fuera de git: 
 
 ## Tasks
 
-- T1 (S1-S3): Feature doc ODD + mapa AGENTS.md §0 — route: inline — commit: pendiente
-- T2 (S1-S3): Decompilar clases acotadas de wathe-1.4.1 y harpy-express-1.0.18 a reference/decompiled/ — inline — commit: pendiente
-- T3 (S1): Esqueleto del mod compañero (Gradle/Loom, compileOnly contra ambos jars) — inline — commit: pendiente
-- T4 (S1, S5): Registro del rol Médico, idioma, anuncio, HUD y entrega de la tableta al asignar — inline — commit: pendiente
-- T5 (S3, S4): Fila Médico en Configurar partida, bajo Vigilantes: `0 - Apagado`, `1 - Activo`, incrementable — inline — commit: pendiente
-- T6 (S3): Asignación de Médicos al iniciar la partida según cantidad — inline — commit: pendiente
-- T7 (S2): Bloqueo de compra de la tableta de signos vitales cuando hay Médico activo — inline — commit: pendiente
-- T8 (S1-S4): Compilación, verificación en runtime y commits de unidad — inline — commit: pendiente
+- T1 (S1-S3): Feature doc ODD + mapa AGENTS.md §0 — route: inline — commit: 205433f
+- T2 (S1-S3): Decompilar clases acotadas de wathe-1.4.1 y harpy-express-1.0.18 a reference/decompiled/ — inline — commit: n/a (reference/ en .gitignore, licencia ARR)
+- T3 (S1): Esqueleto del mod compañero (Gradle/Loom, compileOnly contra ambos jars) — inline + subagente acotado — commit: 5a5fa8a
+- T4 (S1, S5): Registro del rol Médico, idioma, anuncio, HUD y entrega de la tableta al asignar — inline — commit: 5a5fa8a
+- T5 (S3, S4): Fila Médico en Configurar partida, bajo Vigilantes: `0 - Apagado`, `1 - Activo`, incrementable — inline — commit: 5a5fa8a
+- T6 (S3): Asignación de Médicos al iniciar la partida según cantidad — inline — commit: 5a5fa8a
+- T7 (S2): Bloqueo de compra de la tableta de signos vitales cuando hay Médico activo — inline — commit: 5a5fa8a
+- T8 (S1-S4): Compilación, verificación en runtime y commits de unidad — compilación verificada; prueba en partida pendiente del usuario (jar en la instancia) — commit: 5a5fa8a
 
 Ruta: trabajo inline en el padre. Un solo comportamiento (el rol Médico de punta a punta);
 las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades independientes).
@@ -42,3 +42,9 @@ las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades i
   (nadie puede comprar la tableta), no solo el Médico.
 - L4: «el medico deberia tener la tableta al iniciar la partida, solo el la tendra» — S5: al
   asignar el rol, el jugador recibe 1 tableta de signos vitales. Sin kit ni poderes extra para el rol.
+- L5 (evidencia): compilación OK (`./gradlew build`). El primer arranque real en la instancia
+  falló por falta de refmap (`@Shadow field_22787 was not located... LobbyScreen`); corregido con
+  `remap = false` en inyecciones sobre métodos Wathe/Harpy y AP clásico de mixins generando
+  `harpy_train_enhanced.refmap.json`. Jar actualizado copiado a la carpeta `mods` de la instancia
+  y verificado su contenido sin lanzar el juego. Pendiente: prueba del usuario en partida
+  (fila Médicos en el lobby, entrega de tableta y tienda sin tableta).
