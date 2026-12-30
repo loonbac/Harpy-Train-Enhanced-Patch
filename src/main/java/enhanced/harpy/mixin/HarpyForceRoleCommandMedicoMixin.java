@@ -3,14 +3,17 @@ package enhanced.harpy.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.doctor4t.wathe.api.Role;
+import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.cca.HarpyScoreboardRoleSelector;
 import dev.doctor4t.wathe.cca.ScoreboardRoleSelectorComponent;
 import dev.doctor4t.wathe.client.gui.RoleAnnouncementTexts;
 import dev.doctor4t.wathe.command.HarpyForceRoleCommand;
+import dev.doctor4t.wathe.index.HarpyItems;
 import enhanced.harpy.medico.EnhancedRoleSelector;
 import enhanced.harpy.medico.MedicoRole;
 import java.util.Collection;
 import java.util.UUID;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -41,9 +44,9 @@ public abstract class HarpyForceRoleCommandMedicoMixin {
             ordinal = 1), cancellable = true, remap = false)
     private static void harpyEnhanced$forceMedico(ServerCommandSource source, String id,
                                                   Collection<ServerPlayerEntity> players,
+                                                  CallbackInfoReturnable<Integer> cir,
                                                   @Local(index = 3) Role role,
-                                                  @Local(index = 6) ScoreboardRoleSelectorComponent selector,
-                                                  CallbackInfoReturnable<Integer> cir) {
+                                                  @Local(index = 6) ScoreboardRoleSelectorComponent selector) {
         if (role != MedicoRole.MEDICO) {
             return;
         }
@@ -66,6 +69,19 @@ public abstract class HarpyForceRoleCommandMedicoMixin {
             return MedicoRole.TEXT;
         }
         return original;
+    }
+
+    @Inject(method = "applyNow", at = @At("TAIL"), remap = false)
+    private static void harpyEnhanced$giveMedicoTablet(GameWorldComponent game, ServerPlayerEntity player, Role role) {
+        if (role != MedicoRole.MEDICO) {
+            return;
+        }
+        for (int i = 0; i < player.getInventory().size(); i++) {
+            if (player.getInventory().getStack(i).isOf(HarpyItems.VITALS_TABLET)) {
+                return;
+            }
+        }
+        player.getInventory().insertStack(new ItemStack(HarpyItems.VITALS_TABLET));
     }
 
     private static Text harpyEnhanced$roleName(Role role) {
