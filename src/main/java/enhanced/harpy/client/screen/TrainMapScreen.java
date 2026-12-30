@@ -476,8 +476,9 @@ public class TrainMapScreen extends Screen {
         if (image == null) {
             return;
         }
-        sampleInto(image, sprite.getX(), sprite.getY(),
-                Math.max(1, sprite.getContents().getWidth()), Math.max(1, sprite.getContents().getHeight()),
+        // spriteImage loads the sprite's OWN texture file, so sampling
+        // starts at its origin (0,0), not at the atlas offset.
+        sampleInto(image, 0, 0, Math.max(1, image.getWidth()), Math.max(1, image.getHeight()),
                 tile, tileSize);
     }
 
