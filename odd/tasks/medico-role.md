@@ -67,3 +67,9 @@ las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades i
   del usuario): título alcanzado, mundo nuevo creado y cargado, pantalla de lobby cargada sin
   errores de `harpy_train_enhanced`. Pendiente solo la comprobación visual del usuario:
   fila Médicos en el lobby, entrega de tableta y tienda sin tableta.
+- L9 (evidencia): verificación headless en el MUNDO DEL TREN (copia aislada del save `world`
+  en Xvfb, pantalla real intacta): título, entrada al mundo «The Harpy Express» y carga de
+  `LobbyScreen` sin errores de `harpy_train_enhanced` en dos ejecuciones. La pantalla
+  «CONFIGURAR PARTIDA» no se abrió en headless porque `LobbyClient.active()` exige una sesión
+  de lobby real (host), inalcanzable en solitario headless; la fila Médicos queda para la
+  comprobación visual del usuario en su partida (jar ya instalado en la instancia).
