@@ -8,12 +8,17 @@ import enhanced.harpy.medico.EnhancedGameWorld;
 import enhanced.harpy.medico.MedicoPayloadCount;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -30,8 +35,18 @@ public abstract class LobbyScreenMedicoMixin {
     private static final String MEDICO_KEY = "screen.wathe.lobby.host.medicos";
     private static final String VIGILANTE_KEY = "screen.wathe.lobby.host.vigilantes";
 
+    @Shadow @Mutable
+    private static Map<String, Integer> HOST_TAB_OF;
+
     @Unique
     private int harpyEnhanced$medicoCount;
+
+    @Inject(method = "<clinit>", at = @At("TAIL"))
+    private static void harpyEnhanced$registerMedicoTab(CallbackInfo ci) {
+        Map<String, Integer> tabs = new HashMap<>(HOST_TAB_OF);
+        tabs.put(MEDICO_KEY, 0);
+        HOST_TAB_OF = Collections.unmodifiableMap(tabs);
+    }
 
     @Inject(method = "loadHostDraft", at = @At("TAIL"), remap = false)
     private void harpyEnhanced$loadMedicoCount(CallbackInfo ci) {
@@ -68,18 +83,6 @@ public abstract class LobbyScreenMedicoMixin {
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException("Failed to access LobbyScreen.hostRows", e);
         }
-    }
-
-    @ModifyReturnValue(method = "tabOf", at = @At("RETURN"), remap = false)
-    private static int harpyEnhanced$medicoTab(int original, Object row) {
-        try {
-            if (MEDICO_KEY.equals(labelKey(row))) {
-                return 0;
-            }
-        } catch (ReflectiveOperationException ignored) {
-            // fall through to Harpy's own tab choice
-        }
-        return original;
     }
 
     @ModifyReturnValue(method = "hostPayload", at = @At("RETURN"), remap = false)
