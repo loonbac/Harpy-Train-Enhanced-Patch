@@ -103,12 +103,11 @@ public class TrainMapScreen extends Screen {
             int labelY = c % 2 == 0 ? trainY0 - 16 : trainY1 + 6;
             context.drawCenteredTextWithShadow(this.textRenderer, label.getString(), cx, labelY, 0xE8E8E8);
         }
-        // Compass rose (north = -Z = up).
-        int cx = x0 + w - 26;
-        int cy = y0 + 26;
-        context.fill(cx - 1, cy - 14, cx + 2, cy + 14, 0xFFCCCCCC);
-        context.fill(cx - 14, cy - 1, cx + 14, cy + 2, 0xFF888888);
-        context.drawCenteredTextWithShadow(this.textRenderer, "N", cx, cy - 24, 0xFF5555);
+        // Compass marker (north = -Z = up), kept clear of the car labels.
+        int cx = x0 + w - 14;
+        context.drawCenteredTextWithShadow(this.textRenderer, "N", cx, y0 - 24, 0xFF5555);
+        context.fill(cx - 1, y0 + 2, cx + 2, y0 + 14, 0xFFCCCCCC);
+        context.fill(cx - 4, y0 + 2, cx + 5, y0 + 4, 0xFFCCCCCC);
     }
 
     private Box playArea() {
