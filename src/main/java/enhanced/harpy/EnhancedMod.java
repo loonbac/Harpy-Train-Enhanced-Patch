@@ -40,7 +40,7 @@ public class EnhancedMod implements ModInitializer {
 
         PayloadTypeRegistry.playS2C().register(TrainMapPositionsPayload.ID, TrainMapPositionsPayload.CODEC);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (server.getTicks() % 10 != 0) {
+            if (server.getTicks() % 2 != 0) {
                 return;
             }
             for (ServerPlayerEntity viewer : server.getPlayerManager().getPlayerList()) {
@@ -55,7 +55,7 @@ public class EnhancedMod implements ModInitializer {
                         continue;
                     }
                     dots.add(new TrainMapPositionsPayload.Dot(
-                            (float) other.getX(), (float) other.getZ(), other == viewer));
+                            other.getUuid(), (float) other.getX(), (float) other.getZ(), other == viewer));
                 }
                 Box playArea = MapVariablesWorldComponent.KEY.get(viewer.getServerWorld()).getPlayArea();
                 List<Integer> carBoundaries = TrainCarBoundaries.boundaries(viewer.getServerWorld(), playArea);

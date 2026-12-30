@@ -2,6 +2,7 @@ package enhanced.harpy.network;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
@@ -13,7 +14,7 @@ import net.minecraft.util.Identifier;
  * measured X boundaries between the train's cars.
  */
 public record TrainMapPositionsPayload(List<Dot> dots, List<Integer> carBoundaries) implements CustomPayload {
-    public record Dot(float x, float z, boolean self) {
+    public record Dot(java.util.UUID id, float x, float z, boolean self) {
     }
 
     public static final CustomPayload.Id<TrainMapPositionsPayload> ID =
@@ -25,6 +26,7 @@ public record TrainMapPositionsPayload(List<Dot> dots, List<Integer> carBoundari
     private void write(PacketByteBuf buf) {
         buf.writeInt(this.dots.size());
         for (Dot dot : this.dots) {
+            buf.writeUuid(dot.id());
             buf.writeFloat(dot.x());
             buf.writeFloat(dot.z());
             buf.writeBoolean(dot.self());
@@ -39,7 +41,7 @@ public record TrainMapPositionsPayload(List<Dot> dots, List<Integer> carBoundari
         int size = buf.readInt();
         List<Dot> dots = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
-            dots.add(new Dot(buf.readFloat(), buf.readFloat(), buf.readBoolean()));
+            dots.add(new Dot(buf.readUuid(), buf.readFloat(), buf.readFloat(), buf.readBoolean()));
         }
         List<Integer> boundaries = List.of();
         if (buf.readableBytes() >= 4) {
