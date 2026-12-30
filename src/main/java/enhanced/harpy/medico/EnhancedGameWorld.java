@@ -13,4 +13,8 @@ public interface EnhancedGameWorld {
     int getAlertadorCount();
 
     void setAlertadorCount(int alertadorCount);
+
+    int getIngenieroCount();
+
+    void setIngenieroCount(int ingenieroCount);
 }

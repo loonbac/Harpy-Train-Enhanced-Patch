@@ -17,11 +17,16 @@
     "HarpyMurderGameModeAlertadorMixin",
     "HarpyForceRoleCommandAlertadorMixin",
     "PhoneServiceAlertadorMixin",
-    "HarpyGameFunctionsAlertadorMixin"
+    "HarpyGameFunctionsAlertadorMixin",
+    "MurderGameModeIngenieroMixin",
+    "HarpyMurderGameModeIngenieroMixin",
+    "HarpyForceRoleCommandIngenieroMixin",
+    "VentServiceIngenieroMixin"
   ],
   "client": [
     "LobbyScreenMedicoMixin",
-    "LobbyScreenAlertadorMixin"
+    "LobbyScreenAlertadorMixin",
+    "LobbyScreenIngenieroMixin"
   ],
   "injectors": {
     "defaultRequire": 1

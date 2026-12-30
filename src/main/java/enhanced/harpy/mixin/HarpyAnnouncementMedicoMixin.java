@@ -4,6 +4,7 @@ import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.client.gui.RoleAnnouncementTexts;
 import dev.doctor4t.wathe.game.gamemode.HarpyMurderGameMode;
 import enhanced.harpy.alertador.AlertadorRole;
+import enhanced.harpy.ingeniero.IngenieroRole;
 import enhanced.harpy.medico.MedicoRole;
 import net.minecraft.server.network.ServerPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,6 +23,10 @@ public abstract class HarpyAnnouncementMedicoMixin {
         }
         if (gameComponent.isRole(player, AlertadorRole.ALERTADOR)) {
             cir.setReturnValue(AlertadorRole.TEXT);
+            return;
+        }
+        if (gameComponent.isRole(player, IngenieroRole.INGENIERO)) {
+            cir.setReturnValue(IngenieroRole.TEXT);
         }
     }
 }

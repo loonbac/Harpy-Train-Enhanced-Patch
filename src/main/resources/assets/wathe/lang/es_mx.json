@@ -20,5 +20,15 @@
   "screen.wathe.lobby.host.alertadores": "Alertadores",
   "screen.wathe.lobby.host.alertador.off": "0 - Apagado",
   "screen.wathe.lobby.host.alertador.on": "%s - Activo",
-  "alertador.wathe.death_message": "%s ha muerto."
+  "alertador.wathe.death_message": "%s ha muerto.",
+  "hud.wathe.role.ingeniero": "Ingeniero",
+  "results.role.ingeniero": "Ingeniero",
+  "announcement.role.ingeniero": "¡Ingeniero!",
+  "announcement.title.ingeniero": "El tren tiene un ingeniero",
+  "announcement.goal.ingeniero": "Puedes moverte por las alcantarillas",
+  "announcement.goals.ingeniero": "Puedes moverte por las alcantarillas",
+  "announcement.win.ingeniero": "¡Los pasajeros sobreviven!",
+  "screen.wathe.lobby.host.ingenieros": "Ingenieros",
+  "screen.wathe.lobby.host.ingeniero.off": "0 - Apagado",
+  "screen.wathe.lobby.host.ingeniero.on": "%s - Activo"
 }

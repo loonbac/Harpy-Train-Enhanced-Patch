@@ -20,5 +20,15 @@
   "screen.wathe.lobby.host.alertadores": "Alerters",
   "screen.wathe.lobby.host.alertador.off": "0 - Disabled",
   "screen.wathe.lobby.host.alertador.on": "%s - Enabled",
-  "alertador.wathe.death_message": "%s has died."
+  "alertador.wathe.death_message": "%s has died.",
+  "hud.wathe.role.ingeniero": "Engineer",
+  "results.role.ingeniero": "Engineer",
+  "announcement.role.ingeniero": "Engineer!",
+  "announcement.title.ingeniero": "The train has an engineer",
+  "announcement.goal.ingeniero": "You can move through the vents",
+  "announcement.goals.ingeniero": "You can move through the vents",
+  "announcement.win.ingeniero": "The passengers survive!",
+  "screen.wathe.lobby.host.ingenieros": "Engineers",
+  "screen.wathe.lobby.host.ingeniero.off": "0 - Disabled",
+  "screen.wathe.lobby.host.ingeniero.on": "%s - Enabled"
 }
