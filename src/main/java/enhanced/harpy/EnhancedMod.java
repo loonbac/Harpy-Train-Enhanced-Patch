@@ -1,10 +1,12 @@
 package enhanced.harpy;
 
 import dev.doctor4t.wathe.cca.GameWorldComponent;
+import dev.doctor4t.wathe.cca.MapVariablesWorldComponent;
 import dev.doctor4t.wathe.game.GameFunctions;
 import enhanced.harpy.alertador.AlertadorRole;
 import enhanced.harpy.ingeniero.IngenieroRole;
 import enhanced.harpy.localizador.LocalizadorRole;
+import enhanced.harpy.localizador.TrainCarBoundaries;
 import enhanced.harpy.localizador.TrainMapItem;
 import enhanced.harpy.medico.MedicoRole;
 import enhanced.harpy.network.TrainMapPositionsPayload;
@@ -18,6 +20,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Box;
 
 public class EnhancedMod implements ModInitializer {
     @Override
@@ -54,7 +57,9 @@ public class EnhancedMod implements ModInitializer {
                     dots.add(new TrainMapPositionsPayload.Dot(
                             (float) other.getX(), (float) other.getZ(), other == viewer));
                 }
-                ServerPlayNetworking.send(viewer, new TrainMapPositionsPayload(dots));
+                Box playArea = MapVariablesWorldComponent.KEY.get(viewer.getServerWorld()).getPlayArea();
+                List<Integer> carBoundaries = TrainCarBoundaries.boundaries(viewer.getServerWorld(), playArea);
+                ServerPlayNetworking.send(viewer, new TrainMapPositionsPayload(dots, carBoundaries));
             }
         });
     }

@@ -9,6 +9,7 @@
   "screen.harpy_train_enhanced.train_map.car.sleeping": "Dormitorios",
   "screen.harpy_train_enhanced.train_map.car.cargo": "Carga",
   "screen.harpy_train_enhanced.train_map.car.observation": "Observación",
+  "screen.harpy_train_enhanced.train_map.car.generic": "Vagón %s",
   "screen.harpy_train_enhanced.train_map.info_map": "MAPA: TREN",
   "screen.harpy_train_enhanced.train_map.info_xyz": "XYZ: %s, %s, %s",
   "screen.harpy_train_enhanced.train_map.info_biome": "Bioma: %s"
