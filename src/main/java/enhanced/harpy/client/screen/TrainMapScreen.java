@@ -28,6 +28,7 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.Chunk;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * The Localizador's overhead minimap: a live top-down rendering built from
@@ -48,6 +49,7 @@ public class TrainMapScreen extends Screen {
     private static Identifier cachedTextureId;
 
     private int zoomIdx = 1;
+    private boolean tabHeld;
     private int zoomInX, zoomInY, zoomOutX, zoomOutY;
 
     public TrainMapScreen() {
@@ -56,6 +58,9 @@ public class TrainMapScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        if (this.tabHeld) {
+            return;
+        }
         this.renderBackground(context, mouseX, mouseY, delta);
         int x0 = 8;
         int y0 = 30;
@@ -92,6 +97,31 @@ public class TrainMapScreen extends Screen {
         context.drawCenteredTextWithShadow(this.textRenderer,
                 Text.translatable("screen.harpy_train_enhanced.train_map.hint").getString(),
                 this.width / 2, y0 + panelH + 10, 0xAAAAAA);
+        context.drawCenteredTextWithShadow(this.textRenderer,
+                Text.translatable("screen.harpy_train_enhanced.train_map.controls").getString(),
+                this.width / 2, y0 + panelH + 21, 0x777777);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_TAB) {
+            this.tabHeld = true;
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_E && this.client != null) {
+            this.client.setScreen(null);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_TAB) {
+            this.tabHeld = false;
+            return true;
+        }
+        return super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
