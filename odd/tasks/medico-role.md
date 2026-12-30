@@ -73,3 +73,7 @@ las piezas dependen entre sí, así que no aplica el Writer rule (sin unidades i
   «CONFIGURAR PARTIDA» no se abrió en headless porque `LobbyClient.active()` exige una sesión
   de lobby real (host), inalcanzable en solitario headless; la fila Médicos queda para la
   comprobación visual del usuario en su partida (jar ya instalado en la instancia).
+- L10 (evidencia): el usuario vio la fila en su partida real (decía «Medics»: faltaba el idioma
+  `es_mx`, corregido en 7898315). Jar publicado como release de GitHub `medico-v0.1.0` y enlazado
+  en el chat `admin-chat` de KoroSoft Community. Rama `medico-role` pusheada; revisión RDD, issue,
+  PR y merge según la secuencia de entrega de AGENTS.md.
