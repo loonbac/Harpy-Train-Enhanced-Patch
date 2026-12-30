@@ -10,7 +10,9 @@
     "HarpyMurderGameModeMedicoMixin",
     "MurderGameModeMedicoMixin",
     "HarpyAnnouncementMedicoMixin",
-    "HarpyPlayerShopMedicoMixin"
+    "HarpyPlayerShopMedicoMixin",
+    "ScoreboardRoleSelectorMedicoMixin",
+    "HarpyForceRoleCommandMedicoMixin"
   ],
   "client": [
     "LobbyScreenMedicoMixin"
