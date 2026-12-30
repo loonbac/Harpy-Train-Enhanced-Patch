@@ -12,6 +12,9 @@
   "entrypoints": {
     "main": [
       "enhanced.harpy.EnhancedMod"
+    ],
+    "client": [
+      "enhanced.harpy.client.EnhancedClientMod"
     ]
   },
   "mixins": [

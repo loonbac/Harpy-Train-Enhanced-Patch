@@ -55,11 +55,25 @@ public abstract class LobbyHostPayloadMedicoMixin implements MedicoPayloadCount 
         this.harpyEnhanced$ingenieroCount = ingenieroCount;
     }
 
+    @Unique
+    private int harpyEnhanced$localizadorCount;
+
+    @Override
+    public int getLocalizadorCount() {
+        return this.harpyEnhanced$localizadorCount;
+    }
+
+    @Override
+    public void setLocalizadorCount(int localizadorCount) {
+        this.harpyEnhanced$localizadorCount = localizadorCount;
+    }
+
     @Inject(method = "write", at = @At("TAIL"), remap = false)
     private void harpyEnhanced$writeMedicoCount(PacketByteBuf buffer, CallbackInfo ci) {
         buffer.writeInt(this.harpyEnhanced$medicoCount);
         buffer.writeInt(this.harpyEnhanced$alertadorCount);
         buffer.writeInt(this.harpyEnhanced$ingenieroCount);
+        buffer.writeInt(this.harpyEnhanced$localizadorCount);
     }
 
     @ModifyReturnValue(method = "read", at = @At("RETURN"), remap = false)
@@ -70,6 +84,8 @@ public abstract class LobbyHostPayloadMedicoMixin implements MedicoPayloadCount 
         ((MedicoPayloadCount) (Object) original).setAlertadorCount(alertadorCount);
         int ingenieroCount = buffer.readableBytes() >= 4 ? buffer.readInt() : 0;
         ((MedicoPayloadCount) (Object) original).setIngenieroCount(ingenieroCount);
+        int localizadorCount = buffer.readableBytes() >= 4 ? buffer.readInt() : 0;
+        ((MedicoPayloadCount) (Object) original).setLocalizadorCount(localizadorCount);
         return original;
     }
 }

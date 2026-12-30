@@ -29,5 +29,7 @@ public abstract class LobbyHostMedicoMixin {
         ((EnhancedGameWorld) game).setAlertadorCount(Math.max(0, Math.min(7, alertadorCount)));
         int ingenieroCount = ((MedicoPayloadCount) (Object) payload).getIngenieroCount();
         ((EnhancedGameWorld) game).setIngenieroCount(Math.max(0, Math.min(7, ingenieroCount)));
+        int localizadorCount = ((MedicoPayloadCount) (Object) payload).getLocalizadorCount();
+        ((EnhancedGameWorld) game).setLocalizadorCount(Math.max(0, Math.min(7, localizadorCount)));
     }
 }
