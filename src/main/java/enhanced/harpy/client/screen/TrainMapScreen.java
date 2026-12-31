@@ -45,7 +45,7 @@ import org.lwjgl.glfw.GLFW;
  * names) come from the server feed; the viewer's own dot is cyan.
  */
 public class TrainMapScreen extends Screen {
-    private static final int[] ZOOMS = {16, 8, 4};
+    private static final int[] ZOOMS = {24, 16, 8, 4};
     private static final int FALLBACK = 0x3A3A3A;
 
     private static String cachedKey;
@@ -53,7 +53,7 @@ public class TrainMapScreen extends Screen {
     private static Identifier cachedTextureId;
     private static int cachedTile;
 
-    private int zoomIdx;
+    private int zoomIdx = 1;
     private int tileSize = 16;
     private int zoomInX, zoomInY, zoomOutX, zoomOutY;
 
@@ -74,7 +74,7 @@ public class TrainMapScreen extends Screen {
         int visibleW = Math.max(8, panelW / pxPerBlock);
         int visibleH = Math.max(8, panelH / pxPerBlock);
         int centerX = this.client.player != null ? this.client.player.getBlockX() : (int) box.getCenter().x;
-        int centerZ = this.client.player != null ? this.client.player.getBlockZ() : (int) box.getCenter().z;
+        int centerZ = (int) Math.round((box.minZ + box.maxZ) / 2.0);
         int snapStep = Math.max(1, 64 / pxPerBlock);
         int originX = snap(centerX - visibleW / 2, snapStep);
         int originZ = snap(centerZ - visibleH / 2, snapStep);
