@@ -1,18 +1,14 @@
-package enhanced.harpy.client.screen;
+package enhanced.harpy.client;
 
 import dev.doctor4t.wathe.cca.MapVariablesWorldComponent;
-import enhanced.harpy.client.TrainMapClientState;
-import enhanced.harpy.network.TrainMapPositionsPayload;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.BlockRenderType;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.texture.AbstractTexture;
@@ -22,309 +18,69 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.fluid.FluidState;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Heightmap;
-import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.Chunk;
-import org.lwjgl.glfw.GLFW;
 
 /**
- * The Localizador's overhead minimap, rendered live from the world in two
- * layers: terrain blocks sampled from the world scrolling past (the train
- * is "moving", so the landscape flows by), and the train itself sampled
- * with roofs skipped so its interiors read from above, drawn static and
- * aligned over the terrain. Player dots (never names) float over both;
- * the viewer's own dot is cyan. Hold Tab to peek at the game, E to close.
+ * Live overhead map textures generated from the loaded world: block
+ * top-face sprites from the atlas (real textures, biome tint, height
+ * shading, interior sampling inside the train). Shared by the held
+ * tablet renderer; generation happens on the client render thread and
+ * is cached per view bounds / items state.
  */
-public class TrainMapScreen extends Screen {
-    private static final int[] ZOOMS = {24, 16, 8, 4};
-    private static final int TERRAIN_TILE = 8;
+public final class TrainMapTextures {
+    public static final int TERRAIN_TILE = 8;
     private static final int SCROLL_RESERVE = 160;
-    private static final double SCROLL_SPEED = 6.0; // blocks per second
+    private static final double SCROLL_SPEED = 6.0;
     private static final int FALLBACK = 0x3A3A3A;
 
     private static String terrainKey;
-    private static float terrainU0Px;
     private static NativeImageBackedTexture terrainTexture;
     private static Identifier terrainTextureId;
+    private static float terrainU0Px;
+    private static double scrollBaseTotal = Double.NaN;
 
     private static String trainKey;
     private static NativeImageBackedTexture trainTexture;
     private static Identifier trainTextureId;
     private static int trainTile = 16;
 
-    private int zoomIdx = 1;
-    private boolean tabHeld;
-    private int zoomInX, zoomInY, zoomOutX, zoomOutY;
-
-    public TrainMapScreen() {
-        super(Text.translatable("screen.harpy_train_enhanced.train_map.title"));
+    public static float terrainU0Px() {
+        return terrainU0Px;
     }
 
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        if (this.tabHeld) {
-            return;
-        }
-        this.renderBackground(context, mouseX, mouseY, delta);
-        int x0 = 8;
-        int y0 = 30;
-        int panelW = this.width - 16;
-        int panelH = this.height - 58;
-
-        Box box = this.playArea();
-        int pxPerBlock = ZOOMS[this.zoomIdx];
-        int visibleW = Math.max(8, panelW / pxPerBlock);
-        int visibleH = Math.max(8, panelH / pxPerBlock);
-        int centerX = this.client.player != null ? this.client.player.getBlockX() : (int) box.getCenter().x;
-        double px = this.client.player != null
-                ? MathHelper.lerp(delta, this.client.player.prevX, this.client.player.getX()) : box.getCenter().x;
-        double pz = this.client.player != null
-                ? MathHelper.lerp(delta, this.client.player.prevZ, this.client.player.getZ()) : box.getCenter().z;
-        double exactCenterX = px;
-        int centerZ = (int) Math.round((box.minZ + box.maxZ) / 2.0);
-        int snapStep = Math.max(1, 64 / pxPerBlock);
-        int originX = snap(centerX - visibleW / 2, snapStep);
-        int originZ = centerZ - visibleH / 2;
-        float finePx = (float) ((exactCenterX - visibleW / 2.0 - originX) * pxPerBlock);
-
-        Identifier terrainId = this.terrainTexture(box, originX, originZ, visibleW, visibleH);
-        context.enableScissor(x0, y0, x0 + panelW, y0 + panelH);
-        var matrices = context.getMatrices();
-        matrices.push();
-        matrices.translate(-finePx, 0.0F, 0.0F);
-        if (terrainId != null) {
-            drawTerrainLayer(context, terrainId, x0, y0, panelW, panelH, visibleW, visibleH);
-        } else {
-            context.fill(x0, y0, x0 + panelW, y0 + panelH, 0xFF22301E);
-        }
-
-        Identifier trainId = this.trainTexture(box);
-        if (trainId != null) {
-            drawTrainLayer(context, trainId, x0, y0, panelW, panelH, box, originX, originZ, visibleW, visibleH);
-        }
-
-        drawTabletFrame(context, x0, y0, panelW, panelH);
-        drawChunkGrid(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
-        drawDots(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH, delta, px, pz);
-        matrices.pop();
-        context.disableScissor();
-        drawInfoBox(context, x0, y0);
-        drawCompassAndZoom(context, x0 + panelW, y0);
-
-        context.drawCenteredTextWithShadow(this.textRenderer,
-                Text.translatable("screen.harpy_train_enhanced.train_map.hint").getString(),
-                this.width / 2, y0 + panelH + 10, 0xAAAAAA);
-        context.drawCenteredTextWithShadow(this.textRenderer,
-                Text.translatable("screen.harpy_train_enhanced.train_map.controls").getString(),
-                this.width / 2, y0 + panelH + 21, 0x777777);
+    public static int trainTile() {
+        return trainTile;
     }
 
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_TAB) {
-            enhanced.harpy.client.EnhancedClientMod.tabPeek = true;
-            this.client.setScreen(null);
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_E && this.client != null) {
-            this.client.setScreen(null);
-            return true;
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            if (mouseX >= this.zoomInX && mouseX < this.zoomInX + 18
-                    && mouseY >= this.zoomInY && mouseY < this.zoomInY + 18
-                    && this.zoomIdx > 0) {
-                this.zoomIdx--;
-                return true;
-            }
-            if (mouseX >= this.zoomOutX && mouseX < this.zoomOutX + 18
-                    && mouseY >= this.zoomOutY && mouseY < this.zoomOutY + 18
-                    && this.zoomIdx < ZOOMS.length - 1) {
-                this.zoomIdx++;
-                return true;
-            }
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    private static int snap(int v, int step) {
-        return Math.floorDiv(v, step) * step;
+    private TrainMapTextures() {
     }
 
     private static boolean skipBlock(BlockState state) {
         return state.isAir() || state.getRenderType() == BlockRenderType.INVISIBLE;
     }
 
-    private void drawTerrainLayer(DrawContext context, Identifier textureId,
-                                  int x0, int y0, int panelW, int panelH, int visibleW, int visibleH) {
-        float u0 = terrainU0Px;
-        var matrices = context.getMatrices();
-        matrices.push();
-        matrices.translate(x0, y0, 0);
-        matrices.scale(panelW / (float) (visibleW * TERRAIN_TILE),
-                panelH / (float) (visibleH * TERRAIN_TILE), 1.0F);
-        context.drawTexture(textureId, 0, 0, u0, 8 * TERRAIN_TILE,
-                visibleW * TERRAIN_TILE, visibleH * TERRAIN_TILE,
-                (visibleW + SCROLL_RESERVE) * TERRAIN_TILE, (visibleH + 16) * TERRAIN_TILE);
-        matrices.pop();
-    }
-
-    private void drawTrainLayer(DrawContext context, Identifier textureId,
-                                int x0, int y0, int panelW, int panelH, Box box,
-                                int originX, int originZ, int visibleW, int visibleH) {
-        int stripOriginX = (int) Math.floor(box.minX);
-        int stripOriginZ = (int) Math.floor(box.minZ);
-        int stripW = (int) Math.ceil(box.maxX) - stripOriginX;
-        int stripH = (int) Math.ceil(box.maxZ) - stripOriginZ;
-        float scaleX = panelW / (float) visibleW;
-        float scaleY = panelH / (float) visibleH;
-        int destX = x0 + Math.round((stripOriginX - originX) * scaleX);
-        int destY = y0 + Math.round((stripOriginZ - originZ) * scaleY);
-        var matrices = context.getMatrices();
-        matrices.push();
-        matrices.translate(destX - 1, destY - 1, 0);
-        matrices.scale((stripW * scaleX + 2) / (float) (stripW * trainTile),
-                (stripH * scaleY + 2) / (float) (stripH * trainTile), 1.0F);
-        context.drawTexture(textureId, 0, 0, 0.0F, 0.0F,
-                stripW * trainTile, stripH * trainTile, stripW * trainTile, stripH * trainTile);
-        matrices.pop();
-    }
-
-    private void drawDots(DrawContext context, int x0, int y0, int panelW, int panelH,
-                          double originX, double originZ, double spanX, double spanZ,
-                          float partialTick, double selfPx, double selfPz) {
-        for (TrainMapPositionsPayload.Dot dot : TrainMapClientState.getInterpolated()) {
-            double wx;
-            double wz;
-            if (dot.self()) {
-                wx = selfPx;
-                wz = selfPz;
-            } else {
-                var other = this.client.world != null ? this.client.world.getPlayerByUuid(dot.id()) : null;
-                if (other != null) {
-                    wx = MathHelper.lerp(partialTick, other.prevX, other.getX());
-                    wz = MathHelper.lerp(partialTick, other.prevZ, other.getZ());
-                } else {
-                    wx = dot.x();
-                    wz = dot.z();
-                }
-            }
-            float sx = x0 + (float) ((wx - originX) / Math.max(1.0, spanX) * panelW);
-            float sy = y0 + (float) ((wz - originZ) / Math.max(1.0, spanZ) * panelH);
-            if (sx < x0 - 8 || sx > x0 + panelW + 8 || sy < y0 - 8 || sy > y0 + panelH + 8) {
-                continue;
-            }
-            var matrices = context.getMatrices();
-            matrices.push();
-            matrices.translate(sx, sy, 0.0F);
-            context.fill(-4, -4, 4, 4, 0xFF141414);
-            context.fill(-3, -3, 3, 3, dot.self() ? 0xFF55FFFF : 0xFFFFFFFF);
-            matrices.pop();
-        }
-    }
-
-    private void drawTabletFrame(DrawContext context, int x0, int y0, int w, int h) {
-        int bezel = 10;
-        int outer = 0xFF15151A;
-        int edge = 0xFF3A3A42;
-        context.fill(x0 - bezel, y0 - bezel, x0 + w + bezel, y0, outer);
-        context.fill(x0 - bezel, y0 + h, x0 + w + bezel, y0 + h + bezel, outer);
-        context.fill(x0 - bezel, y0, x0, y0 + h, outer);
-        context.fill(x0 + w, y0, x0 + w + bezel, y0 + h, outer);
-        context.fill(x0 - 1, y0 - 1, x0 + w + 1, y0, edge);
-        context.fill(x0 - 1, y0 + h, x0 + w + 1, y0 + h + 1, edge);
-        context.fill(x0 - 1, y0, x0, y0 + h, edge);
-        context.fill(x0 + w, y0, x0 + w + 1, y0 + h, edge);
-    }
-
-    private void drawChunkGrid(DrawContext context, int x0, int y0, int panelW, int panelH,
-                               int originX, int originZ, int mapW, int mapH) {
-        int grid = 0x14FFFFFF;
-        int startX = ((originX / 16) + 1) * 16;
-        for (int gx = startX; gx < originX + mapW; gx += 16) {
-            int px = x0 + (gx - originX) * panelW / mapW;
-            context.fill(px, y0, px + 1, y0 + panelH, grid);
-        }
-        int startZ = ((originZ / 16) + 1) * 16;
-        for (int gz = startZ; gz < originZ + mapH; gz += 16) {
-            int py = y0 + (gz - originZ) * panelH / mapH;
-            context.fill(x0, py, x0 + panelW, py + 1, grid);
-        }
-    }
-
-    private void drawInfoBox(DrawContext context, int x0, int y0) {
-        if (this.client == null || this.client.player == null || this.client.world == null) {
-            return;
-        }
-        BlockPos pos = this.client.player.getBlockPos();
-        Optional<RegistryKey<Biome>> biomeKey = this.client.world.getBiome(pos).getKey();
-        String biome = biomeKey.map(k -> k.getValue().getPath()).orElse("?");
-        String mapName = Text.translatable("screen.harpy_train_enhanced.train_map.info_map").getString().toUpperCase();
-        String biomeLabel = Text.translatable("screen.harpy_train_enhanced.train_map.info_biome", biome).getString().toUpperCase();
-        int w = Math.max(this.textRenderer.getWidth(mapName),
-                Math.max(this.textRenderer.getWidth(biomeLabel), 110)) + 12;
-        context.fill(x0 + 8, y0 + 8, x0 + 8 + w, y0 + 44, 0xCC101216);
-        context.drawTextWithShadow(this.textRenderer, mapName, x0 + 14, y0 + 13, 0xFFFFFF);
-        context.drawTextWithShadow(this.textRenderer,
-                Text.translatable("screen.harpy_train_enhanced.train_map.info_xyz",
-                        pos.getX(), pos.getY(), pos.getZ()).getString().toUpperCase(), x0 + 14, y0 + 24, 0xBBBBBB);
-        context.drawTextWithShadow(this.textRenderer, biomeLabel, x0 + 14, y0 + 35, 0xBBBBBB);
-    }
-
-    private void drawCompassAndZoom(DrawContext context, int rightX, int y0) {
-        int compass = 48;
-        int cx = rightX - compass - 8;
-        int discCx = cx + compass / 2;
-        int discCy = y0 + 4 + compass / 2;
-        for (int dy = -26; dy <= 26; dy++) {
-            int half = (int) Math.sqrt(26 * 26 - dy * dy);
-            context.fill(discCx - half, discCy + dy, discCx + half + 1, discCy + dy + 1, 0x99101216);
-        }
-        context.drawTexture(Identifier.of("harpy_train_enhanced", "textures/gui/compass.png"),
-                cx, y0 + 4, 0.0F, 0.0F, compass, compass, compass, compass);
-        this.zoomInX = rightX - 44;
-        this.zoomOutX = rightX - 22;
-        this.zoomInY = y0 + 58;
-        this.zoomOutY = y0 + 58;
-        drawZoomButton(context, this.zoomInX, this.zoomInY, "+", this.zoomIdx > 0);
-        drawZoomButton(context, this.zoomOutX, this.zoomOutY, "−", this.zoomIdx < ZOOMS.length - 1);
-    }
-
-    private void drawZoomButton(DrawContext context, int x, int y, String glyph, boolean enabled) {
-        context.fill(x, y, x + 18, y + 18, enabled ? 0xCC20242E : 0x66101216);
-        context.drawCenteredTextWithShadow(this.textRenderer, glyph, x + 9, y + 5, enabled ? 0xFFFFFF : 0x777777);
-    }
-
-    /** One sampled column: chosen surface block, the solid below it, fluid and height. */
     private record Column(BlockState state, BlockState below, FluidState fluid, int y) {
     }
 
-    private Column sampleColumn(BlockPos.Mutable mutable, Box box, int worldX, int worldZ, boolean interior) {
-        Chunk chunk = this.client.world.getChunk(worldX >> 4, worldZ >> 4);
+    static Column sampleColumn(MinecraftClient client, BlockPos.Mutable mutable, Box box, int worldX, int worldZ, boolean interior) {
+        Chunk chunk = client.world.getChunk(worldX >> 4, worldZ >> 4);
         int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(worldX & 15, worldZ & 15);
-        int bottom = this.client.world.getBottomY();
+        int bottom = client.world.getBottomY();
         int chosenY = Math.max(bottom, topY - 1);
         if (interior && topY > bottom + 4) {
             for (int y = topY - 4; y > bottom; y--) {
                 mutable.set(worldX, y, worldZ);
-                if (skipBlock(this.client.world.getBlockState(mutable))) {
+                if (skipBlock(client.world.getBlockState(mutable))) {
                     continue;
                 }
                 mutable.set(worldX, y + 1, worldZ);
-                if (skipBlock(this.client.world.getBlockState(mutable))) {
+                if (skipBlock(client.world.getBlockState(mutable))) {
                     chosenY = y;
                     break;
                 }
@@ -333,7 +89,7 @@ public class TrainMapScreen extends Screen {
         int guardDown = 0;
         while (guardDown++ < 8) {
             mutable.set(worldX, chosenY, worldZ);
-            if (!skipBlock(this.client.world.getBlockState(mutable))) {
+            if (!skipBlock(client.world.getBlockState(mutable))) {
                 break;
             }
             if (chosenY <= bottom + 1) {
@@ -342,11 +98,11 @@ public class TrainMapScreen extends Screen {
             chosenY--;
         }
         mutable.set(worldX, chosenY, worldZ);
-        BlockState state = this.client.world.getBlockState(mutable);
+        BlockState state = client.world.getBlockState(mutable);
         BlockState below = null;
         for (int y = chosenY - 1; y > bottom && y >= chosenY - 6; y--) {
             mutable.set(worldX, y, worldZ);
-            BlockState under = this.client.world.getBlockState(mutable);
+            BlockState under = client.world.getBlockState(mutable);
             if (!skipBlock(under)) {
                 below = under;
                 break;
@@ -356,9 +112,12 @@ public class TrainMapScreen extends Screen {
         return new Column(state, below, fluid.isEmpty() ? null : fluid, chosenY);
     }
 
-    private Identifier terrainTexture(Box box, int originX, int originZ, int visibleW, int visibleH) {
+    public static Identifier terrainTexture(MinecraftClient client, Box box, int originX, int originZ, int visibleW, int visibleH) {
         double scrollTotal = System.currentTimeMillis() / 1000.0 * SCROLL_SPEED;
-        double anchorF = originX - scrollTotal;
+        if (Double.isNaN(scrollBaseTotal)) {
+            scrollBaseTotal = scrollTotal;
+        }
+        double anchorF = originX - (scrollTotal - scrollBaseTotal);
         long anchor = (long) Math.floor(anchorF);
         int genOriginX = (int) (Math.floorDiv(anchor, 64) * 64 - 64);
         terrainU0Px = (float) ((anchorF - genOriginX) * TERRAIN_TILE);
@@ -366,7 +125,7 @@ public class TrainMapScreen extends Screen {
         int genOriginZ = originZ - 8;
         int genH = visibleH + 16;
         String key = genOriginX + ":" + originZ + ":" + genW + "x" + genH + ":"
-                + this.client.world.getRegistryKey().getValue();
+                + client.world.getRegistryKey().getValue();
         if (key.equals(terrainKey) && terrainTextureId != null) {
             return terrainTextureId;
         }
@@ -383,9 +142,9 @@ public class TrainMapScreen extends Screen {
                     int idx = z * genW + x;
                     boolean insideTrain = worldX >= box.minX + 1 && worldX < box.maxX - 1
                             && worldZ >= box.minZ + 1 && worldZ < box.maxZ - 1;
-                    columns[idx] = insideTrain ? null : sampleColumn(mutable, box, worldX, worldZ, false);
+                    columns[idx] = insideTrain ? null : sampleColumn(client, mutable, box, worldX, worldZ, false);
                     heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
-                    if (columns[idx] != null && heights[idx] > this.client.world.getBottomY()) {
+                    if (columns[idx] != null && heights[idx] > client.world.getBottomY()) {
                         minY = Math.min(minY, heights[idx]);
                         maxY = Math.max(maxY, heights[idx]);
                     }
@@ -403,7 +162,7 @@ public class TrainMapScreen extends Screen {
                     if (column == null) {
                         continue;
                     }
-                    writeColumn(image, box, column, heights, idx, x, z, genW, genH,
+                    writeColumn(client, image, box, column, heights, idx, x, z, genW, genH,
                             genOriginX, genOriginZ, TERRAIN_TILE, tileCache, fluidCache, tintPos, range);
                 }
             }
@@ -411,7 +170,7 @@ public class TrainMapScreen extends Screen {
                 terrainTexture.close();
             }
             terrainTexture = new NativeImageBackedTexture(image);
-            terrainTextureId = this.client.getTextureManager()
+            terrainTextureId = client.getTextureManager()
                     .registerDynamicTexture("harpy_train_enhanced/train_map_terrain", terrainTexture);
             terrainKey = key;
             return terrainTextureId;
@@ -419,8 +178,7 @@ public class TrainMapScreen extends Screen {
             return null;
         }
     }
-
-    private Identifier trainTexture(Box box) {
+    public static Identifier trainTexture(MinecraftClient client, Box box) {
         int originX = (int) Math.floor(box.minX);
         int originZ = (int) Math.floor(box.minZ);
         int stripW = (int) Math.ceil(box.maxX) - originX;
@@ -429,7 +187,7 @@ public class TrainMapScreen extends Screen {
         trainTile = tile;
         java.util.List<ItemEntity> droppedItems = new java.util.ArrayList<>();
         long itemsHash = 1;
-        for (Entity entity : this.client.world.getEntities()) {
+        for (Entity entity : client.world.getEntities()) {
             if (entity instanceof ItemEntity item
                     && item.getX() >= originX && item.getX() < originX + stripW
                     && item.getZ() >= originZ && item.getZ() < originZ + stripH) {
@@ -439,7 +197,7 @@ public class TrainMapScreen extends Screen {
             }
         }
         String key = originX + ":" + originZ + ":" + stripW + "x" + stripH + ":t" + tile + ":"
-                + this.client.world.getRegistryKey().getValue() + ":i" + itemsHash;
+                + client.world.getRegistryKey().getValue() + ":i" + itemsHash;
         if (key.equals(trainKey) && trainTextureId != null) {
             return trainTextureId;
         }
@@ -452,9 +210,9 @@ public class TrainMapScreen extends Screen {
             for (int z = 0; z < stripH; z++) {
                 for (int x = 0; x < stripW; x++) {
                     int idx = z * stripW + x;
-                    columns[idx] = sampleColumn(mutable, box, originX + x, originZ + z, true);
+                    columns[idx] = sampleColumn(client, mutable, box, originX + x, originZ + z, true);
                     heights[idx] = columns[idx].y();
-                    if (heights[idx] > this.client.world.getBottomY()) {
+                    if (heights[idx] > client.world.getBottomY()) {
                         minY = Math.min(minY, heights[idx]);
                         maxY = Math.max(maxY, heights[idx]);
                     }
@@ -467,18 +225,18 @@ public class TrainMapScreen extends Screen {
             double range = Math.max(1.0, (double) maxY - minY);
             for (int z = 0; z < stripH; z++) {
                 for (int x = 0; x < stripW; x++) {
-                    writeColumn(image, box, columns[z * stripW + x], heights, z * stripW + x,
+                    writeColumn(client, image, box, columns[z * stripW + x], heights, z * stripW + x,
                             x, z, stripW, stripH, originX, originZ, tile, tileCache, fluidCache, tintPos, range);
                 }
             }
             for (ItemEntity item : droppedItems) {
                 try {
-                    Sprite sprite = this.client.getItemRenderer()
-                            .getModel(item.getStack(), this.client.world, this.client.player, 0)
+                    Sprite sprite = client.getItemRenderer()
+                            .getModel(item.getStack(), client.world, client.player, 0)
                             .getParticleSprite();
                     int[] itemTile = new int[tile * tile + 1];
                     Arrays.fill(itemTile, 0, tile * tile, 0);
-                    fillTileFromSprite(sprite, itemTile, tile);
+                    fillTileFromSprite(client, sprite, itemTile, tile);
                     int baseX = (int) ((item.getX() - originX) * tile) - tile / 2;
                     int baseY = (int) ((item.getZ() - originZ) * tile) - tile / 2;
                     for (int ty = 0; ty < tile; ty++) {
@@ -504,7 +262,7 @@ public class TrainMapScreen extends Screen {
                 trainTexture.close();
             }
             trainTexture = new NativeImageBackedTexture(image);
-            trainTextureId = this.client.getTextureManager()
+            trainTextureId = client.getTextureManager()
                     .registerDynamicTexture("harpy_train_enhanced/train_map_train", trainTexture);
             trainKey = key;
             return trainTextureId;
@@ -512,8 +270,7 @@ public class TrainMapScreen extends Screen {
             return null;
         }
     }
-
-    private void writeColumn(NativeImage image, Box box, Column column, int[] heights, int idx,
+    static void writeColumn(MinecraftClient client, NativeImage image, Box box, Column column, int[] heights, int idx,
                              int x, int z, int mapW, int mapH,
                              int originX, int originZ, int tile,
                              Map<BlockState, int[]> tileCache, Map<FluidState, int[]> fluidCache,
@@ -528,25 +285,25 @@ public class TrainMapScreen extends Screen {
         int[] topTile;
         int topTint = -1;
         if (column.fluid() != null) {
-            topTile = fluidTile(column.fluid(), fluidCache, tile);
+            topTile = fluidTile(client, column.fluid(), fluidCache, tile);
             tintPos.set(originX + x, h, originZ + z);
-            topTint = this.client.world.getBiome(tintPos).value().getWaterColor();
+            topTint = client.world.getBiome(tintPos).value().getWaterColor();
         } else {
-            topTile = tileFor(column.state(), tileCache, tile);
+            topTile = tileFor(client, column.state(), tileCache, tile);
             if (topTile[tile * tile] >= 0) {
                 tintPos.set(originX + x, h, originZ + z);
-                topTint = this.client.getBlockColors()
-                        .getColor(column.state(), this.client.world, tintPos, topTile[tile * tile]);
+                topTint = client.getBlockColors()
+                        .getColor(column.state(), client.world, tintPos, topTile[tile * tile]);
             }
         }
         int[] belowTile = null;
         int belowTint = -1;
         if (column.below() != null && hasTransparency(topTile, tile)) {
-            belowTile = tileFor(column.below(), tileCache, tile);
+            belowTile = tileFor(client, column.below(), tileCache, tile);
             if (belowTile[tile * tile] >= 0) {
                 tintPos.set(originX + x, h, originZ + z);
-                belowTint = this.client.getBlockColors()
-                        .getColor(column.below(), this.client.world, tintPos, belowTile[tile * tile]);
+                belowTint = client.getBlockColors()
+                        .getColor(column.below(), client.world, tintPos, belowTile[tile * tile]);
             }
         }
 
@@ -584,14 +341,12 @@ public class TrainMapScreen extends Screen {
             }
         }
     }
-
     private static int tinted(int channel, int tint, int shift) {
         if (tint == -1) {
             return channel;
         }
         return channel * ((tint >> shift) & 0xFF) / 255;
     }
-
     private static boolean hasTransparency(int[] tile, int tileSize) {
         for (int i = 0; i < tileSize * tileSize; i++) {
             if (((tile[i] >>> 24) & 0xFF) < 255) {
@@ -606,8 +361,7 @@ public class TrainMapScreen extends Screen {
      * first UP quad (from the full quad list, so slabs/stairs/carpets/
      * rails are found too), else the particle sprite (beds/chests/etc).
      * Slot tile*tile holds the quad tint index (-1 = untinted).
-     */
-    private int[] tileFor(BlockState state, Map<BlockState, int[]> cache, int tile) {
+     */    static int[] tileFor(MinecraftClient client, BlockState state, Map<BlockState, int[]> cache, int tile) {
         int[] entry = cache.get(state);
         if (entry != null) {
             return entry;
@@ -616,7 +370,7 @@ public class TrainMapScreen extends Screen {
         Arrays.fill(result, 0, tile * tile, 0xFF3A3A3A);
         result[tile * tile] = -1;
         try {
-            BakedModel model = this.client.getBlockRenderManager().getModel(state);
+            BakedModel model = client.getBlockRenderManager().getModel(state);
             BakedQuad quad = null;
             for (BakedQuad candidate : model.getQuads(state, null, Random.create())) {
                 if (candidate.getFace() == Direction.UP) {
@@ -632,7 +386,7 @@ public class TrainMapScreen extends Screen {
             if (quad != null && quad.hasColor()) {
                 result[tile * tile] = quad.getColorIndex();
             }
-            fillTileFromSprite(sprite, result, tile);
+            fillTileFromSprite(client, sprite, result, tile);
         } catch (RuntimeException ignored) {
             // keep the flat fallback tile
         }
@@ -642,8 +396,7 @@ public class TrainMapScreen extends Screen {
 
     private static NativeImage waterStillImage;
     private static final Map<String, NativeImage> SPRITE_IMAGES = new HashMap<>();
-
-    private int[] fluidTile(FluidState fluid, Map<FluidState, int[]> cache, int tile) {
+    static int[] fluidTile(MinecraftClient client, FluidState fluid, Map<FluidState, int[]> cache, int tile) {
         int[] result = cache.get(fluid);
         if (result != null) {
             return result;
@@ -654,7 +407,7 @@ public class TrainMapScreen extends Screen {
         try {
             if (waterStillImage == null) {
                 Identifier id = Identifier.of("minecraft", "textures/block/water_still.png");
-                try (var stream = this.client.getResourceManager().getResource(id).orElseThrow().getInputStream()) {
+                try (var stream = client.getResourceManager().getResource(id).orElseThrow().getInputStream()) {
                     waterStillImage = NativeImage.read(stream);
                 }
             }
@@ -665,12 +418,11 @@ public class TrainMapScreen extends Screen {
         cache.put(fluid, result);
         return result;
     }
-
-    private void fillTileFromSprite(Sprite sprite, int[] tile, int tileSize) {
+    static void fillTileFromSprite(MinecraftClient client, Sprite sprite, int[] tile, int tileSize) {
         if (sprite == null) {
             return;
         }
-        NativeImage image = spriteImage(sprite);
+        NativeImage image = spriteImage(client, sprite);
         if (image == null) {
             return;
         }
@@ -699,7 +451,7 @@ public class TrainMapScreen extends Screen {
      * resource manager, cached per sprite id. This avoids depending on
      * atlas internals, whose concrete texture class varies by state.
      */
-    private NativeImage spriteImage(Sprite sprite) {
+    static NativeImage spriteImage(MinecraftClient client, Sprite sprite) {
         Identifier sid = sprite.getContents().getId();
         String key = sid.getNamespace() + ":" + sid.getPath();
         NativeImage cached = SPRITE_IMAGES.get(key);
@@ -707,7 +459,7 @@ public class TrainMapScreen extends Screen {
             return cached;
         }
         Identifier resource = Identifier.of(sid.getNamespace(), "textures/" + sid.getPath() + ".png");
-        try (var stream = this.client.getResourceManager().getResource(resource).orElseThrow().getInputStream()) {
+        try (var stream = client.getResourceManager().getResource(resource).orElseThrow().getInputStream()) {
             NativeImage image = NativeImage.read(stream);
             SPRITE_IMAGES.put(key, image);
             return image;
@@ -716,12 +468,12 @@ public class TrainMapScreen extends Screen {
         }
     }
 
-    private Box playArea() {
-        if (this.client == null || this.client.world == null) {
+    public static Box playArea(MinecraftClient client) {
+        if (client == null || client.world == null) {
             return new Box(-140.0, 0.0, -550.5, 230.0, 0.0, -520.5);
         }
         try {
-            Box box = MapVariablesWorldComponent.KEY.get(this.client.world).getPlayArea();
+            Box box = MapVariablesWorldComponent.KEY.get(client.world).getPlayArea();
             return box != null ? box : new Box(-140.0, 0.0, -550.5, 230.0, 0.0, -520.5);
         } catch (RuntimeException e) {
             return new Box(-140.0, 0.0, -550.5, 230.0, 0.0, -520.5);

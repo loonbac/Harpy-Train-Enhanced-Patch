@@ -22,7 +22,7 @@ public class TrainMapItem extends Item {
     @Override
     public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
         if (world.isClient()) {
-            TrainMapClientHooks.openScreen.run();
+            TrainMapClientHooks.toggleRaised.run();
         }
         return TypedActionResult.pass(user.getStackInHand(hand));
     }

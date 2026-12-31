@@ -30,7 +30,8 @@
     "LobbyScreenMedicoMixin",
     "LobbyScreenAlertadorMixin",
     "LobbyScreenIngenieroMixin",
-    "LobbyScreenLocalizadorMixin"
+    "LobbyScreenLocalizadorMixin",
+    "HeldTrainMapMixin"
   ],
   "injectors": {
     "defaultRequire": 1
