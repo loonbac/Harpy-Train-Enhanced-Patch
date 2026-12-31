@@ -3,6 +3,7 @@ package enhanced.harpy.client.screen;
 import dev.doctor4t.wathe.cca.MapVariablesWorldComponent;
 import enhanced.harpy.client.TrainMapClientState;
 import enhanced.harpy.network.TrainMapPositionsPayload;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -34,27 +35,32 @@ import net.minecraft.world.chunk.Chunk;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The Localizador's overhead minimap: a live top-down rendering built from
- * the world itself. Each visible block is drawn with its real top-face
- * texture sampled from the block atlas at near-native resolution,
- * biome-tinted where the model asks for it, hill-shaded from neighbor
- * height differences and contact-shadowed next to taller walls. Inside
- * the train the roof layers are skipped so cars read like an aerial
- * dollhouse view; semi-transparent top blocks (carpets, rails, plants)
- * are alpha-composited over the block beneath them. Player dots (never
- * names) come from the server feed; the viewer's own dot is cyan.
+ * The Localizador's overhead minimap, rendered live from the world in two
+ * layers: terrain blocks sampled from the world scrolling past (the train
+ * is "moving", so the landscape flows by), and the train itself sampled
+ * with roofs skipped so its interiors read from above, drawn static and
+ * aligned over the terrain. Player dots (never names) float over both;
+ * the viewer's own dot is cyan. Hold Tab to peek at the game, E to close.
  */
 public class TrainMapScreen extends Screen {
     private static final int[] ZOOMS = {24, 16, 8, 4};
+    private static final int TERRAIN_TILE = 8;
+    private static final int SCROLL_RESERVE = 160;
+    private static final double SCROLL_SPEED = 6.0; // blocks per second
     private static final int FALLBACK = 0x3A3A3A;
 
-    private static String cachedKey;
-    private static NativeImageBackedTexture cachedTexture;
-    private static Identifier cachedTextureId;
-    private static int cachedTile;
+    private static String terrainKey;
+    private static NativeImageBackedTexture terrainTexture;
+    private static Identifier terrainTextureId;
+    private static float terrainOffsetBlocks;
+
+    private static String trainKey;
+    private static NativeImageBackedTexture trainTexture;
+    private static Identifier trainTextureId;
+    private static int trainTile = 16;
 
     private int zoomIdx = 1;
-    private int tileSize = 16;
+    private boolean tabHeld;
     private int zoomInX, zoomInY, zoomOutX, zoomOutY;
 
     public TrainMapScreen() {
@@ -63,6 +69,9 @@ public class TrainMapScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        if (this.tabHeld) {
+            return;
+        }
         this.renderBackground(context, mouseX, mouseY, delta);
         int x0 = 8;
         int y0 = 30;
@@ -78,21 +87,17 @@ public class TrainMapScreen extends Screen {
         int snapStep = Math.max(1, 64 / pxPerBlock);
         int originX = snap(centerX - visibleW / 2, snapStep);
         int originZ = snap(centerZ - visibleH / 2, snapStep);
-        this.tileSize = visibleW * 16 > 8192 || visibleH * 16 > 8192 ? 8 : 16;
 
-        Identifier textureId = this.overheadTexture(box, originX, originZ, visibleW, visibleH);
-        if (textureId != null) {
-            var matrices = context.getMatrices();
-            matrices.push();
-            matrices.translate(x0, y0, 0);
-            matrices.scale(panelW / (float) (visibleW * this.tileSize),
-                    panelH / (float) (visibleH * this.tileSize), 1.0F);
-            context.drawTexture(textureId, 0, 0, 0.0F, 0.0F,
-                    visibleW * this.tileSize, visibleH * this.tileSize,
-                    visibleW * this.tileSize, visibleH * this.tileSize);
-            matrices.pop();
+        Identifier terrainId = this.terrainTexture(box, originX, originZ, visibleW, visibleH);
+        if (terrainId != null) {
+            drawTerrainLayer(context, terrainId, x0, y0, panelW, panelH, visibleW, visibleH);
         } else {
             context.fill(x0, y0, x0 + panelW, y0 + panelH, 0xFF22301E);
+        }
+
+        Identifier trainId = this.trainTexture(box);
+        if (trainId != null) {
+            drawTrainLayer(context, trainId, x0, y0, panelW, panelH, box, originX, originZ, visibleW, visibleH);
         }
 
         drawChunkGrid(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
@@ -147,6 +152,40 @@ public class TrainMapScreen extends Screen {
 
     private static boolean skipBlock(BlockState state) {
         return state.isAir() || state.getRenderType() == BlockRenderType.INVISIBLE;
+    }
+
+    private void drawTerrainLayer(DrawContext context, Identifier textureId,
+                                  int x0, int y0, int panelW, int panelH, int visibleW, int visibleH) {
+        float u0 = terrainOffsetBlocks * TERRAIN_TILE;
+        var matrices = context.getMatrices();
+        matrices.push();
+        matrices.translate(x0, y0, 0);
+        matrices.scale(panelW / (float) (visibleW * TERRAIN_TILE),
+                panelH / (float) (visibleH * TERRAIN_TILE), 1.0F);
+        context.drawTexture(textureId, 0, 0, u0, 0.0F,
+                visibleW * TERRAIN_TILE, visibleH * TERRAIN_TILE,
+                (visibleW + SCROLL_RESERVE) * TERRAIN_TILE, visibleH * TERRAIN_TILE);
+        matrices.pop();
+    }
+
+    private void drawTrainLayer(DrawContext context, Identifier textureId,
+                                int x0, int y0, int panelW, int panelH, Box box,
+                                int originX, int originZ, int visibleW, int visibleH) {
+        int stripOriginX = (int) Math.floor(box.minX);
+        int stripOriginZ = (int) Math.floor(box.minZ);
+        int stripW = (int) Math.ceil(box.maxX) - stripOriginX;
+        int stripH = (int) Math.ceil(box.maxZ) - stripOriginZ;
+        float scaleX = panelW / (float) visibleW;
+        float scaleY = panelH / (float) visibleH;
+        int destX = x0 + Math.round((stripOriginX - originX) * scaleX);
+        int destY = y0 + Math.round((stripOriginZ - originZ) * scaleY);
+        var matrices = context.getMatrices();
+        matrices.push();
+        matrices.translate(destX, destY, 0);
+        matrices.scale(scaleX / trainTile, scaleY / trainTile, 1.0F);
+        context.drawTexture(textureId, 0, 0, 0.0F, 0.0F,
+                stripW * trainTile, stripH * trainTile, stripW * trainTile, stripH * trainTile);
+        matrices.pop();
     }
 
     private void drawDots(DrawContext context, int x0, int y0, int panelW, int panelH,
@@ -220,180 +259,176 @@ public class TrainMapScreen extends Screen {
         context.drawCenteredTextWithShadow(this.textRenderer, glyph, x + 9, y + 5, enabled ? 0xFFFFFF : 0x777777);
     }
 
-    /**
-     * Renders the overhead texture for the current view bounds from live
-     * world data: per column, real top-face sprite pixels (block atlas,
-     * 16px native sampled down to the generation tile size), biome tint
-     * per quad, alpha-composited over the block below when the top is
-     * partial, with directional hillshading and wall contact shadows.
-     * Inside the train, roof layers are skipped to the interior surface.
-     */
-    private Identifier overheadTexture(Box box, int originX, int originZ, int mapW, int mapH) {
-        int tile = this.tileSize;
+    /** One sampled column: chosen surface block, the solid below it, fluid and height. */
+    private record Column(BlockState state, BlockState below, FluidState fluid, int y) {
+    }
+
+    private Column sampleColumn(BlockPos.Mutable mutable, Box box, int worldX, int worldZ, boolean interior) {
+        Chunk chunk = this.client.world.getChunk(worldX >> 4, worldZ >> 4);
+        int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(worldX & 15, worldZ & 15);
+        int bottom = this.client.world.getBottomY();
+        int chosenY = Math.max(bottom, topY - 1);
+        if (interior && topY > bottom + 4) {
+            for (int y = topY - 4; y > bottom; y--) {
+                mutable.set(worldX, y, worldZ);
+                if (skipBlock(this.client.world.getBlockState(mutable))) {
+                    continue;
+                }
+                mutable.set(worldX, y + 1, worldZ);
+                if (skipBlock(this.client.world.getBlockState(mutable))) {
+                    chosenY = y;
+                    break;
+                }
+            }
+        }
+        int guardDown = 0;
+        while (guardDown++ < 8) {
+            mutable.set(worldX, chosenY, worldZ);
+            if (!skipBlock(this.client.world.getBlockState(mutable))) {
+                break;
+            }
+            if (chosenY <= bottom + 1) {
+                break;
+            }
+            chosenY--;
+        }
+        mutable.set(worldX, chosenY, worldZ);
+        BlockState state = this.client.world.getBlockState(mutable);
+        BlockState below = null;
+        for (int y = chosenY - 1; y > bottom && y >= chosenY - 6; y--) {
+            mutable.set(worldX, y, worldZ);
+            BlockState under = this.client.world.getBlockState(mutable);
+            if (!skipBlock(under)) {
+                below = under;
+                break;
+            }
+        }
+        FluidState fluid = state.getFluidState();
+        return new Column(state, below, fluid.isEmpty() ? null : fluid, chosenY);
+    }
+
+    private Identifier terrainTexture(Box box, int originX, int originZ, int visibleW, int visibleH) {
+        double scrollTotal = System.currentTimeMillis() / 1000.0 * SCROLL_SPEED;
+        long epoch = (long) Math.floor(scrollTotal / SCROLL_RESERVE);
+        float frac = (float) (scrollTotal - epoch * SCROLL_RESERVE);
+        terrainOffsetBlocks = SCROLL_RESERVE - frac;
+        int genOriginX = originX - SCROLL_RESERVE + (int) epoch * SCROLL_RESERVE;
+        int genW = visibleW + SCROLL_RESERVE;
+        int genH = visibleH;
+        String key = genOriginX + ":" + originZ + ":" + genW + "x" + genH + ":"
+                + this.client.world.getRegistryKey().getValue();
+        if (key.equals(terrainKey) && terrainTextureId != null) {
+            return terrainTextureId;
+        }
+        try {
+            Column[] columns = new Column[genW * genH];
+            int[] heights = new int[genW * genH];
+            BlockPos.Mutable mutable = new BlockPos.Mutable();
+            int minY = Integer.MAX_VALUE;
+            int maxY = Integer.MIN_VALUE;
+            for (int z = 0; z < genH; z++) {
+                int worldZ = originZ + z;
+                for (int x = 0; x < genW; x++) {
+                    int worldX = genOriginX + x;
+                    int idx = z * genW + x;
+                    boolean insideTrain = worldX >= box.minX && worldX < box.maxX
+                            && worldZ >= box.minZ && worldZ < box.maxZ;
+                    columns[idx] = insideTrain ? null : sampleColumn(mutable, box, worldX, worldZ, false);
+                    heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
+                    if (columns[idx] != null && heights[idx] > this.client.world.getBottomY()) {
+                        minY = Math.min(minY, heights[idx]);
+                        maxY = Math.max(maxY, heights[idx]);
+                    }
+                }
+            }
+            NativeImage image = new NativeImage(genW * TERRAIN_TILE, genH * TERRAIN_TILE, false);
+            Map<BlockState, int[]> tileCache = new HashMap<>();
+            Map<FluidState, int[]> fluidCache = new HashMap<>();
+            BlockPos.Mutable tintPos = new BlockPos.Mutable();
+            double range = Math.max(1.0, (double) maxY - minY);
+            for (int z = 0; z < genH; z++) {
+                for (int x = 0; x < genW; x++) {
+                    int idx = z * genW + x;
+                    Column column = columns[idx];
+                    if (column == null) {
+                        continue;
+                    }
+                    writeColumn(image, box, column, heights, idx, x, z, genW, genH,
+                            originX, originZ, TERRAIN_TILE, tileCache, fluidCache, tintPos, range);
+                }
+            }
+            if (terrainTexture != null) {
+                terrainTexture.close();
+            }
+            terrainTexture = new NativeImageBackedTexture(image);
+            terrainTextureId = this.client.getTextureManager()
+                    .registerDynamicTexture("harpy_train_enhanced/train_map_terrain", terrainTexture);
+            terrainKey = key;
+            return terrainTextureId;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private Identifier trainTexture(Box box) {
+        int originX = (int) Math.floor(box.minX);
+        int originZ = (int) Math.floor(box.minZ);
+        int stripW = (int) Math.ceil(box.maxX) - originX;
+        int stripH = (int) Math.ceil(box.maxZ) - originZ;
+        int tile = stripW * 16 > 8192 || stripH * 16 > 8192 ? 8 : 16;
+        trainTile = tile;
         java.util.List<ItemEntity> droppedItems = new java.util.ArrayList<>();
         long itemsHash = 1;
         for (Entity entity : this.client.world.getEntities()) {
             if (entity instanceof ItemEntity item
-                    && item.getX() >= originX && item.getX() < originX + mapW
-                    && item.getZ() >= originZ && item.getZ() < originZ + mapH) {
+                    && item.getX() >= originX && item.getX() < originX + stripW
+                    && item.getZ() >= originZ && item.getZ() < originZ + stripH) {
                 droppedItems.add(item);
                 itemsHash = itemsHash * 31 + entity.getId()
                         + (long) (entity.getX() * 16) * 7 + (long) (entity.getZ() * 16);
             }
         }
         itemsHash = itemsHash * 31 + (System.currentTimeMillis() / 2000);
-        String key = originX + ":" + originZ + ":" + mapW + "x" + mapH + ":t" + tile + ":"
+        String key = originX + ":" + originZ + ":" + stripW + "x" + stripH + ":t" + tile + ":"
                 + this.client.world.getRegistryKey().getValue() + ":i" + itemsHash;
-        if (key.equals(cachedKey) && cachedTextureId != null) {
-            return cachedTextureId;
+        if (key.equals(trainKey) && trainTextureId != null) {
+            return trainTextureId;
         }
         try {
-            int[] heights = new int[mapW * mapH];
-            BlockState[] chosen = new BlockState[mapW * mapH];
-            BlockState[] below = new BlockState[mapW * mapH];
-            FluidState[] fluids = new FluidState[mapW * mapH];
+            Column[] columns = new Column[stripW * stripH];
+            int[] heights = new int[stripW * stripH];
             BlockPos.Mutable mutable = new BlockPos.Mutable();
-            for (int z = 0; z < mapH; z++) {
-                int worldZ = originZ + z;
-                for (int x = 0; x < mapW; x++) {
-                    int worldX = originX + x;
-                    int idx = z * mapW + x;
-                    Chunk chunk = this.client.world.getChunk(worldX >> 4, worldZ >> 4);
-                    int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(worldX & 15, worldZ & 15);
-                    boolean insideTrain = worldX >= box.minX && worldX < box.maxX
-                            && worldZ >= box.minZ && worldZ < box.maxZ;
-                    int chosenY = Math.max(this.client.world.getBottomY(), topY - 1);
-                    if (insideTrain && topY > this.client.world.getBottomY() + 4) {
-                        for (int y = topY - 4; y > this.client.world.getBottomY(); y--) {
-                            mutable.set(worldX, y, worldZ);
-                            if (skipBlock(this.client.world.getBlockState(mutable))) {
-                                continue;
-                            }
-                            mutable.set(worldX, y + 1, worldZ);
-                            if (skipBlock(this.client.world.getBlockState(mutable))) {
-                                chosenY = y;
-                                break;
-                            }
-                        }
-                    }
-                    {
-                        int guardDown = 0;
-                        while (guardDown++ < 8) {
-                            mutable.set(worldX, chosenY, worldZ);
-                            if (!skipBlock(this.client.world.getBlockState(mutable))) {
-                                break;
-                            }
-                            if (chosenY <= this.client.world.getBottomY() + 1) {
-                                break;
-                            }
-                            chosenY--;
-                        }
-                    }
-                    heights[idx] = chosenY;
-                    mutable.set(worldX, chosenY, worldZ);
-                    BlockState state = this.client.world.getBlockState(mutable);
-                    chosen[idx] = state;
-                    FluidState fluid = state.getFluidState();
-                    fluids[idx] = fluid.isEmpty() ? null : fluid;
-                    // First visible solid below, for alpha compositing.
-                    for (int y = chosenY - 1; y > this.client.world.getBottomY() && y >= chosenY - 6; y--) {
-                        mutable.set(worldX, y, worldZ);
-                        BlockState under = this.client.world.getBlockState(mutable);
-                        if (!skipBlock(under)) {
-                            below[idx] = under;
-                            break;
-                        }
+            int minY = Integer.MAX_VALUE;
+            int maxY = Integer.MIN_VALUE;
+            for (int z = 0; z < stripH; z++) {
+                for (int x = 0; x < stripW; x++) {
+                    int idx = z * stripW + x;
+                    columns[idx] = sampleColumn(mutable, box, originX + x, originZ + z, true);
+                    heights[idx] = columns[idx].y();
+                    if (heights[idx] > this.client.world.getBottomY()) {
+                        minY = Math.min(minY, heights[idx]);
+                        maxY = Math.max(maxY, heights[idx]);
                     }
                 }
             }
-
-            NativeImage image = new NativeImage(mapW * tile, mapH * tile, false);
+            NativeImage image = new NativeImage(stripW * tile, stripH * tile, false);
             Map<BlockState, int[]> tileCache = new HashMap<>();
             Map<FluidState, int[]> fluidCache = new HashMap<>();
             BlockPos.Mutable tintPos = new BlockPos.Mutable();
-            for (int z = 0; z < mapH; z++) {
-                for (int x = 0; x < mapW; x++) {
-                    int idx = z * mapW + x;
-                    int h = heights[idx];
-                    int west = h - (x > 0 ? heights[idx - 1] : h);
-                    int north = h - (z > 0 ? heights[idx - mapW] : h);
-                    double shade = Math.max(0.5, Math.min(1.35, 0.88 + west * 0.13 + north * 0.07));
-                    boolean eastTall = x + 1 < mapW && heights[idx + 1] >= h + 2;
-                    boolean southTall = z + 1 < mapH && heights[idx + mapW] >= h + 2;
-
-                    int[] topTile;
-                    inttopTintHolder[0] = -1;
-                    BlockState topState = chosen[idx];
-                    if (fluids[idx] != null) {
-                        topTile = fluidTile(fluids[idx], fluidCache, tile);
-                        tintPos.set(originX + x, h, originZ + z);
-                        inttopTintHolder[0] = this.client.world.getBiome(tintPos).value().getWaterColor();
-                    } else {
-                        topTile = tileFor(topState, tileCache, tile);
-                        if (topTile[tile * tile] >= 0) {
-                            tintPos.set(originX + x, h, originZ + z);
-                            inttopTintHolder[0] = this.client.getBlockColors()
-                                    .getColor(topState, this.client.world, tintPos, topTile[tile * tile]);
-                        }
-                    }
-                    int topTint = inttopTintHolder[0];
-                    int[] belowTile = null;
-                    int belowTint = -1;
-                    if (below[idx] != null && hasTransparency(topTile, tile)) {
-                        belowTile = tileFor(below[idx], tileCache, tile);
-                        if (belowTile[tile * tile] >= 0) {
-                            tintPos.set(originX + x, h, originZ + z);
-                            belowTint = this.client.getBlockColors()
-                                    .getColor(below[idx], this.client.world, tintPos, belowTile[tile * tile]);
-                        }
-                    }
-
-                    for (int ty = 0; ty < tile; ty++) {
-                        for (int tx = 0; tx < tile; tx++) {
-                            int p = ty * tile + tx;
-                            int argb = topTile[p];
-                            int alpha = (argb >>> 24) & 0xFF;
-                            int r = (argb >> 16) & 0xFF;
-                            int g = (argb >> 8) & 0xFF;
-                            int b = argb & 0xFF;
-                            if (belowTile != null && alpha < 255) {
-                                int bp = belowTile[p];
-                                int ba = (bp >>> 24) & 0xFF;
-                                int br = tinted(bp >> 16 & 0xFF, belowTint, 16);
-                                int bg = tinted(bp >> 8 & 0xFF, belowTint, 8);
-                                int bb = tinted(bp & 0xFF, belowTint, 0);
-                                r = (r * alpha + br * (255 - alpha)) / 255;
-                                g = (g * alpha + bg * (255 - alpha)) / 255;
-                                b = (b * alpha + bb * (255 - alpha)) / 255;
-                            }
-                            r = tinted(r, topTint, 16);
-                            g = tinted(g, topTint, 8);
-                            b = tinted(b, topTint, 0);
-                            double f = shade;
-                            if (eastTall && tx < 3) {
-                                f *= 0.55 + 0.15 * tx;
-                            }
-                            if (southTall && ty >= tile - 3) {
-                                f *= 0.55 + 0.15 * (tile - 1 - ty);
-                            }
-                            int outR = Math.min(255, (int) (r * f));
-                            int outG = Math.min(255, (int) (g * f));
-                            int outB = Math.min(255, (int) (b * f));
-                            image.setColor(x * tile + tx, z * tile + ty,
-                                    0xFF000000 | (outB << 16) | (outG << 8) | outR);
-                        }
-                    }
+            double range = Math.max(1.0, (double) maxY - minY);
+            for (int z = 0; z < stripH; z++) {
+                for (int x = 0; x < stripW; x++) {
+                    writeColumn(image, box, columns[z * stripW + x], heights, z * stripW + x,
+                            x, z, stripW, stripH, originX, originZ, tile, tileCache, fluidCache, tintPos, range);
                 }
             }
-            // Loose items (cookies on tables, drops) are entities, not
-            // blocks: bake their item sprites over the surface below.
             for (ItemEntity item : droppedItems) {
                 try {
                     Sprite sprite = this.client.getItemRenderer()
                             .getModel(item.getStack(), this.client.world, this.client.player, 0)
                             .getParticleSprite();
                     int[] itemTile = new int[tile * tile + 1];
-                    java.util.Arrays.fill(itemTile, 0, tile * tile, 0);
+                    Arrays.fill(itemTile, 0, tile * tile, 0);
                     fillTileFromSprite(sprite, itemTile, tile);
                     int baseX = (int) ((item.getX() - originX) * tile) - tile / 2;
                     int baseY = (int) ((item.getZ() - originZ) * tile) - tile / 2;
@@ -405,7 +440,7 @@ public class TrainMapScreen extends Screen {
                             }
                             int px = baseX + tx;
                             int py = baseY + ty;
-                            if (px < 0 || py < 0 || px >= mapW * tile || py >= mapH * tile) {
+                            if (px < 0 || py < 0 || px >= stripW * tile || py >= stripH * tile) {
                                 continue;
                             }
                             image.setColor(px, py, 0xFF000000
@@ -416,21 +451,90 @@ public class TrainMapScreen extends Screen {
                     // item without a usable model: skip it
                 }
             }
-            if (cachedTexture != null) {
-                cachedTexture.close();
+            if (trainTexture != null) {
+                trainTexture.close();
             }
-            cachedTexture = new NativeImageBackedTexture(image);
-            cachedTextureId = this.client.getTextureManager()
-                    .registerDynamicTexture("harpy_train_enhanced/train_map_overhead", cachedTexture);
-            cachedKey = key;
-            cachedTile = tile;
-            return cachedTextureId;
+            trainTexture = new NativeImageBackedTexture(image);
+            trainTextureId = this.client.getTextureManager()
+                    .registerDynamicTexture("harpy_train_enhanced/train_map_train", trainTexture);
+            trainKey = key;
+            return trainTextureId;
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    private static final int[] inttopTintHolder = new int[1];
+    private void writeColumn(NativeImage image, Box box, Column column, int[] heights, int idx,
+                             int x, int z, int mapW, int mapH,
+                             int originX, int originZ, int tile,
+                             Map<BlockState, int[]> tileCache, Map<FluidState, int[]> fluidCache,
+                             BlockPos.Mutable tintPos, double range) {
+        int h = heights[idx];
+        int west = h - (x > 0 ? heights[idx - 1] : h);
+        int north = h - (z > 0 ? heights[idx - mapW] : h);
+        double shade = Math.max(0.5, Math.min(1.35, 0.88 + west * 0.13 + north * 0.07));
+        boolean eastTall = x + 1 < mapW && heights[idx + 1] >= h + 2;
+        boolean southTall = z + 1 < mapH && heights[idx + mapW] >= h + 2;
+
+        int[] topTile;
+        int topTint = -1;
+        if (column.fluid() != null) {
+            topTile = fluidTile(column.fluid(), fluidCache, tile);
+            tintPos.set(originX + x, h, originZ + z);
+            topTint = this.client.world.getBiome(tintPos).value().getWaterColor();
+        } else {
+            topTile = tileFor(column.state(), tileCache, tile);
+            if (topTile[tile * tile] >= 0) {
+                tintPos.set(originX + x, h, originZ + z);
+                topTint = this.client.getBlockColors()
+                        .getColor(column.state(), this.client.world, tintPos, topTile[tile * tile]);
+            }
+        }
+        int[] belowTile = null;
+        int belowTint = -1;
+        if (column.below() != null && hasTransparency(topTile, tile)) {
+            belowTile = tileFor(column.below(), tileCache, tile);
+            if (belowTile[tile * tile] >= 0) {
+                tintPos.set(originX + x, h, originZ + z);
+                belowTint = this.client.getBlockColors()
+                        .getColor(column.below(), this.client.world, tintPos, belowTile[tile * tile]);
+            }
+        }
+
+        for (int ty = 0; ty < tile; ty++) {
+            for (int tx = 0; tx < tile; tx++) {
+                int p = ty * tile + tx;
+                int argb = topTile[p];
+                int alpha = (argb >>> 24) & 0xFF;
+                int r = (argb >> 16) & 0xFF;
+                int g = (argb >> 8) & 0xFF;
+                int b = argb & 0xFF;
+                if (belowTile != null && alpha < 255) {
+                    int bp = belowTile[p];
+                    int br = tinted(bp >> 16 & 0xFF, belowTint, 16);
+                    int bg = tinted(bp >> 8 & 0xFF, belowTint, 8);
+                    int bb = tinted(bp & 0xFF, belowTint, 0);
+                    r = (r * alpha + br * (255 - alpha)) / 255;
+                    g = (g * alpha + bg * (255 - alpha)) / 255;
+                    b = (b * alpha + bb * (255 - alpha)) / 255;
+                }
+                r = tinted(r, topTint, 16);
+                g = tinted(g, topTint, 8);
+                b = tinted(b, topTint, 0);
+                double f = shade;
+                if (eastTall && tx < 3) {
+                    f *= 0.55 + 0.15 * tx;
+                }
+                if (southTall && ty >= tile - 3) {
+                    f *= 0.55 + 0.15 * (tile - 1 - ty);
+                }
+                image.setColor(x * tile + tx, z * tile + ty, 0xFF000000
+                        | (Math.min(255, (int) (b * f)) << 16)
+                        | (Math.min(255, (int) (g * f)) << 8)
+                        | Math.min(255, (int) (r * f)));
+            }
+        }
+    }
 
     private static int tinted(int channel, int tint, int shift) {
         if (tint == -1) {
@@ -481,7 +585,7 @@ public class TrainMapScreen extends Screen {
             }
             fillTileFromSprite(sprite, result, tile);
         } catch (RuntimeException ignored) {
-            // keep fallback tile
+            // keep the flat fallback tile
         }
         cache.put(state, result);
         return result;
