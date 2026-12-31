@@ -18,6 +18,8 @@ import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.text.Text;
@@ -228,8 +230,20 @@ public class TrainMapScreen extends Screen {
      */
     private Identifier overheadTexture(Box box, int originX, int originZ, int mapW, int mapH) {
         int tile = this.tileSize;
+        java.util.List<ItemEntity> droppedItems = new java.util.ArrayList<>();
+        long itemsHash = 1;
+        for (Entity entity : this.client.world.getEntities()) {
+            if (entity instanceof ItemEntity item
+                    && item.getX() >= originX && item.getX() < originX + mapW
+                    && item.getZ() >= originZ && item.getZ() < originZ + mapH) {
+                droppedItems.add(item);
+                itemsHash = itemsHash * 31 + entity.getId()
+                        + (long) (entity.getX() * 16) * 7 + (long) (entity.getZ() * 16);
+            }
+        }
+        itemsHash = itemsHash * 31 + (System.currentTimeMillis() / 2000);
         String key = originX + ":" + originZ + ":" + mapW + "x" + mapH + ":t" + tile + ":"
-                + this.client.world.getRegistryKey().getValue();
+                + this.client.world.getRegistryKey().getValue() + ":i" + itemsHash;
         if (key.equals(cachedKey) && cachedTextureId != null) {
             return cachedTextureId;
         }
@@ -369,6 +383,37 @@ public class TrainMapScreen extends Screen {
                                     0xFF000000 | (outB << 16) | (outG << 8) | outR);
                         }
                     }
+                }
+            }
+            // Loose items (cookies on tables, drops) are entities, not
+            // blocks: bake their item sprites over the surface below.
+            for (ItemEntity item : droppedItems) {
+                try {
+                    Sprite sprite = this.client.getItemRenderer()
+                            .getModel(item.getStack(), this.client.world, this.client.player, 0)
+                            .getParticleSprite();
+                    int[] itemTile = new int[tile * tile + 1];
+                    java.util.Arrays.fill(itemTile, 0, tile * tile, 0);
+                    fillTileFromSprite(sprite, itemTile, tile);
+                    int baseX = (int) ((item.getX() - originX) * tile) - tile / 2;
+                    int baseY = (int) ((item.getZ() - originZ) * tile) - tile / 2;
+                    for (int ty = 0; ty < tile; ty++) {
+                        for (int tx = 0; tx < tile; tx++) {
+                            int argb = itemTile[ty * tile + tx];
+                            if (((argb >>> 24) & 0xFF) < 16) {
+                                continue;
+                            }
+                            int px = baseX + tx;
+                            int py = baseY + ty;
+                            if (px < 0 || py < 0 || px >= mapW * tile || py >= mapH * tile) {
+                                continue;
+                            }
+                            image.setColor(px, py, 0xFF000000
+                                    | ((argb & 0xFF) << 16) | (argb & 0xFF00) | ((argb >>> 16) & 0xFF));
+                        }
+                    }
+                } catch (RuntimeException ignored) {
+                    // item without a usable model: skip it
                 }
             }
             if (cachedTexture != null) {
