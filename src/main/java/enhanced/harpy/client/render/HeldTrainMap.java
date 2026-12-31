@@ -79,8 +79,8 @@ public final class HeldTrainMap {
         lastAnimMs = now;
         var playerRef = MinecraftClient.getInstance().player;
         boolean consult = playerRef != null && (playerRef.isUsingItem()
-                || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(),
-                        GLFW.GLFW_MOUSE_BUTTON_RIGHT));
+                || GLFW.glfwGetMouseButton(MinecraftClient.getInstance().getWindow().getHandle(),
+                        GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS);
         float target = consult ? 1.0f : 0.0f;
         float step = dt * 2.2f;
         animProgress += Math.max(-step, Math.min(step, target - animProgress));
@@ -89,8 +89,8 @@ public final class HeldTrainMap {
         // Both arms grip the tablet at its lower corners (two-handed map style).
         for (float s : new float[]{1.0f, -1.0f}) {
             matrices.push();
-            float armX = s * (0.125f + 0.20f * a);
-            matrices.translate(armX, -0.125f - 0.10f * a, 0.0f);
+            float armX = s * (0.125f + 0.25f * a);
+            matrices.translate(armX, -0.125f + 0.05f * a, 0.0f);
             matrices.push();
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(s * 10.0f * (1.0f - 0.5f * a)));
             arm.render(matrices, consumers, light, equipProgress, swingProgress,
@@ -100,8 +100,8 @@ public final class HeldTrainMap {
         }
 
         matrices.push();
-        float tx = -1.0f * (0.42f * (1.0f - a) + 0.04f * a);
-        float ty = -0.02f + 0.16f * a + equipProgress * -1.2f;
+        float tx = -0.42f * (1.0f - a);
+        float ty = -0.02f + 0.30f * a + equipProgress * -1.2f;
         float tz = -0.72f + 0.10f * a;
         matrices.translate(tx, ty, tz);
         float g = (float) Math.sqrt(swingProgress);
@@ -117,7 +117,7 @@ public final class HeldTrainMap {
         matrices.scale(0.5f, 0.5f, 0.5f);
         matrices.translate(-0.5f, -0.5f, 0.0f);
         matrices.scale(0.0078125f, 0.0078125f, 0.0078125f);
-        drawTablet(matrices, consumers, light, partialTick, 0.46f + 0.46f * a);
+        drawTablet(matrices, consumers, light, partialTick, 0.46f + 0.64f * a);
         matrices.pop();
     }
 
@@ -232,6 +232,13 @@ public final class HeldTrainMap {
         MinecraftClient client = MinecraftClient.getInstance();
         Matrix4f matrix = matrices.peek().getPositionMatrix();
         float compassSize = 30.0f * k;
+        float discCx = sx + sw - compassSize - 3.0f + compassSize / 2.0f;
+        float discCy = sy + 3.0f + compassSize / 2.0f;
+        float discR = compassSize / 2.0f + 3.0f;
+        for (float dy = -discR; dy <= discR; dy += 2.0f) {
+            float half = (float) Math.sqrt(Math.max(0.0f, discR * discR - dy * dy));
+            colorQuad(consumers, matrix, discCx - half, discCy + dy, half * 2.0f, 2.0f, -0.4025f, 0x99101216);
+        }
         quad(consumers.getBuffer(RenderLayer.getText(COMPASS)), matrix,
                 sx + sw - compassSize - 3.0f, sy + 3.0f, compassSize, compassSize,
                 -0.403f, 0.0f, 0.0f, 1.0f, 1.0f, FULL_BRIGHT, -1);
@@ -251,16 +258,16 @@ public final class HeldTrainMap {
         String line3 = Text.translatable("screen.harpy_train_enhanced.train_map.info_biome", biome)
                 .getString().toUpperCase();
         int infoW = Math.max(font.getWidth(line1), Math.max(font.getWidth(line2), font.getWidth(line3)));
-        colorQuad(consumers, matrix, sx + 1.0f, sy + 1.0f, infoW * 0.38f + 5.0f, 3 * 10.0f * 0.38f + 4.0f, -0.4025f, 0xAA000000);
+        colorQuad(consumers, matrix, sx + 1.0f, sy + 1.0f, infoW * 0.5f + 5.0f, 3 * 10.0f * 0.5f + 4.0f, -0.4025f, 0xAA000000);
         matrices.push();
         matrices.translate(sx + 3.0f, sy + 3.0f, -0.403f);
-        matrices.scale(0.38f, 0.38f, 0.38f);
+        matrices.scale(0.5f, 0.5f, 0.5f);
         Matrix4f textMatrix = matrices.peek().getPositionMatrix();
-        font.draw(Text.literal(line1), 0.0f, 0.0f, 0xFFFFFF, true,
+        font.draw(Text.literal(line1), 0.0f, 0.0f, 0xFFFFFFFF, true,
                 textMatrix, consumers, TextRenderer.TextLayerType.NORMAL, 0, FULL_BRIGHT);
-        font.draw(Text.literal(line2), 0.0f, 10.0f, 0xBBBBBB, true,
+        font.draw(Text.literal(line2), 0.0f, 10.0f, 0xFFBBBBBB, true,
                 textMatrix, consumers, TextRenderer.TextLayerType.NORMAL, 0, FULL_BRIGHT);
-        font.draw(Text.literal(line3), 0.0f, 20.0f, 0xBBBBBB, true,
+        font.draw(Text.literal(line3), 0.0f, 20.0f, 0xFFBBBBBB, true,
                 textMatrix, consumers, TextRenderer.TextLayerType.NORMAL, 0, FULL_BRIGHT);
         matrices.pop();
     }
