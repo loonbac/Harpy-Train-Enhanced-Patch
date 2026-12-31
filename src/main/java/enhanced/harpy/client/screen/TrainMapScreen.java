@@ -50,8 +50,7 @@ public class TrainMapScreen extends Screen {
     private static final int FALLBACK = 0x3A3A3A;
 
     private static String terrainKey;
-    private static long terrainAnchor;
-    private static int terrainGenOriginX;
+    private static float terrainU0Px;
     private static NativeImageBackedTexture terrainTexture;
     private static Identifier terrainTextureId;
 
@@ -83,12 +82,13 @@ public class TrainMapScreen extends Screen {
         int pxPerBlock = ZOOMS[this.zoomIdx];
         int visibleW = Math.max(8, panelW / pxPerBlock);
         int visibleH = Math.max(8, panelH / pxPerBlock);
-        int centerX = this.client.player != null ? this.client.player.getBlockX() : (int) box.getCenter().x;
+        double centerX = this.client.player != null ? this.client.player.getX() : box.getCenter().x;
         int centerZ = (int) Math.round((box.minZ + box.maxZ) / 2.0);
-        int originX = centerX - visibleW / 2;
+        double originXd = centerX - visibleW / 2.0;
+        int originX = (int) Math.floor(originXd);
         int originZ = centerZ - visibleH / 2;
 
-        Identifier terrainId = this.terrainTexture(box, originX, originZ, visibleW, visibleH);
+        Identifier terrainId = this.terrainTexture(box, originXd, originZ, visibleW, visibleH);
         if (terrainId != null) {
             drawTerrainLayer(context, terrainId, x0, y0, panelW, panelH, visibleW, visibleH);
         } else {
@@ -102,7 +102,7 @@ public class TrainMapScreen extends Screen {
 
         drawTabletFrame(context, x0, y0, panelW, panelH);
         drawChunkGrid(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
-        drawDots(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
+        drawDots(context, x0, y0, panelW, panelH, originXd, originZ, visibleW, visibleH);
         drawInfoBox(context, x0, y0);
         drawCompassAndZoom(context, x0 + panelW, y0);
 
@@ -157,7 +157,7 @@ public class TrainMapScreen extends Screen {
 
     private void drawTerrainLayer(DrawContext context, Identifier textureId,
                                   int x0, int y0, int panelW, int panelH, int visibleW, int visibleH) {
-        float u0 = (terrainAnchor - terrainGenOriginX) * (float) TERRAIN_TILE;
+        float u0 = terrainU0Px;
         var matrices = context.getMatrices();
         matrices.push();
         matrices.translate(x0, y0, 0);
@@ -322,12 +322,12 @@ public class TrainMapScreen extends Screen {
         return new Column(state, below, fluid.isEmpty() ? null : fluid, chosenY);
     }
 
-    private Identifier terrainTexture(Box box, int originX, int originZ, int visibleW, int visibleH) {
+    private Identifier terrainTexture(Box box, double viewOriginX, int originZ, int visibleW, int visibleH) {
         double scrollTotal = System.currentTimeMillis() / 1000.0 * SCROLL_SPEED;
-        long anchor = (long) Math.floor(originX - scrollTotal);
+        double anchorF = viewOriginX - scrollTotal;
+        long anchor = (long) Math.floor(anchorF);
         int genOriginX = (int) (Math.floorDiv(anchor, 64) * 64 - 64);
-        terrainAnchor = anchor;
-        terrainGenOriginX = genOriginX;
+        terrainU0Px = (float) ((anchorF - genOriginX) * TERRAIN_TILE);
         int genW = visibleW + SCROLL_RESERVE;
         int genH = visibleH;
         String key = genOriginX + ":" + originZ + ":" + genW + "x" + genH + ":"
@@ -369,7 +369,7 @@ public class TrainMapScreen extends Screen {
                         continue;
                     }
                     writeColumn(image, box, column, heights, idx, x, z, genW, genH,
-                            originX, originZ, TERRAIN_TILE, tileCache, fluidCache, tintPos, range);
+                            genOriginX, originZ, TERRAIN_TILE, tileCache, fluidCache, tintPos, range);
                 }
             }
             if (terrainTexture != null) {
