@@ -82,13 +82,19 @@ public class TrainMapScreen extends Screen {
         int pxPerBlock = ZOOMS[this.zoomIdx];
         int visibleW = Math.max(8, panelW / pxPerBlock);
         int visibleH = Math.max(8, panelH / pxPerBlock);
-        double centerX = this.client.player != null ? this.client.player.getX() : box.getCenter().x;
+        int centerX = this.client.player != null ? this.client.player.getBlockX() : (int) box.getCenter().x;
+        double exactCenterX = this.client.player != null ? this.client.player.getX() : box.getCenter().x;
         int centerZ = (int) Math.round((box.minZ + box.maxZ) / 2.0);
-        double originXd = centerX - visibleW / 2.0;
-        int originX = (int) Math.floor(originXd);
+        int snapStep = Math.max(1, 64 / pxPerBlock);
+        int originX = snap(centerX - visibleW / 2, snapStep);
         int originZ = centerZ - visibleH / 2;
+        float finePx = (float) ((exactCenterX - visibleW / 2.0 - originX) * pxPerBlock);
 
-        Identifier terrainId = this.terrainTexture(box, originXd, originZ, visibleW, visibleH);
+        Identifier terrainId = this.terrainTexture(box, originX, originZ, visibleW, visibleH);
+        context.enableScissor(x0, y0, x0 + panelW, y0 + panelH);
+        var matrices = context.getMatrices();
+        matrices.push();
+        matrices.translate(-finePx, 0.0F, 0.0F);
         if (terrainId != null) {
             drawTerrainLayer(context, terrainId, x0, y0, panelW, panelH, visibleW, visibleH);
         } else {
@@ -102,7 +108,9 @@ public class TrainMapScreen extends Screen {
 
         drawTabletFrame(context, x0, y0, panelW, panelH);
         drawChunkGrid(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
-        drawDots(context, x0, y0, panelW, panelH, originXd, originZ, visibleW, visibleH);
+        drawDots(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
+        matrices.pop();
+        context.disableScissor();
         drawInfoBox(context, x0, y0);
         drawCompassAndZoom(context, x0 + panelW, y0);
 
@@ -322,9 +330,9 @@ public class TrainMapScreen extends Screen {
         return new Column(state, below, fluid.isEmpty() ? null : fluid, chosenY);
     }
 
-    private Identifier terrainTexture(Box box, double viewOriginX, int originZ, int visibleW, int visibleH) {
+    private Identifier terrainTexture(Box box, int originX, int originZ, int visibleW, int visibleH) {
         double scrollTotal = System.currentTimeMillis() / 1000.0 * SCROLL_SPEED;
-        double anchorF = viewOriginX - scrollTotal;
+        double anchorF = originX - scrollTotal;
         long anchor = (long) Math.floor(anchorF);
         int genOriginX = (int) (Math.floorDiv(anchor, 64) * 64 - 64);
         terrainU0Px = (float) ((anchorF - genOriginX) * TERRAIN_TILE);
