@@ -16,7 +16,6 @@ public final class TrainMapClientState {
     /** Held-tablet zoom levels in blocks across the tablet screen. */
     public static final int[] HELD_WIDTHS = {48, 96, 192};
     public static int heldZoomIdx = 1;
-    public static boolean tabletRaised = true;
     private static volatile Map<UUID, float[]> previous = Map.of();
     private static volatile Map<UUID, float[]> current = Map.of();
     private static volatile UUID selfId;

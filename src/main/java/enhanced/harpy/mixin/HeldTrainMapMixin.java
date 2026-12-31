@@ -27,6 +27,11 @@ public abstract class HeldTrainMapMixin {
         throw new AssertionError();
     }
 
+    @Shadow(remap = false)
+    private void method_3216(MatrixStack matrices, VertexConsumerProvider consumers, int light, Arm arm) {
+        throw new AssertionError();
+    }
+
     // Remap is disabled because the committed resources refmap is an empty
     // stub: the intermediary names are targeted directly.
     @Inject(method = "method_3228", at = @At("HEAD"), cancellable = true, remap = false)
@@ -40,6 +45,6 @@ public abstract class HeldTrainMapMixin {
         }
         ci.cancel();
         HeldTrainMap.render(matrices, consumers, light, equipProgress, swingProgress, tickDelta,
-                (m, c, l, e, s) -> this.method_3219(m, c, l, e, s, player.getMainArm()));
+                (m, c, l, e, s, arm) -> this.method_3216(m, c, l, arm));
     }
 }
