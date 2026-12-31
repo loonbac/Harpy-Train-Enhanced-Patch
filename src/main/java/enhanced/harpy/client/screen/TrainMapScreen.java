@@ -53,6 +53,7 @@ public class TrainMapScreen extends Screen {
     private static NativeImageBackedTexture terrainTexture;
     private static Identifier terrainTextureId;
     private static float terrainOffsetBlocks;
+    private static long scrollBaseEpoch = -1;
 
     private static String trainKey;
     private static NativeImageBackedTexture trainTexture;
@@ -60,6 +61,7 @@ public class TrainMapScreen extends Screen {
     private static int trainTile = 16;
 
     private int zoomIdx = 1;
+    private static int debugFrames;
     private boolean tabHeld;
     private int zoomInX, zoomInY, zoomOutX, zoomOutY;
 
@@ -100,6 +102,7 @@ public class TrainMapScreen extends Screen {
             drawTrainLayer(context, trainId, x0, y0, panelW, panelH, box, originX, originZ, visibleW, visibleH);
         }
 
+        drawTabletFrame(context, x0, y0, panelW, panelH);
         drawChunkGrid(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
         drawDots(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
         drawInfoBox(context, x0, y0);
@@ -157,6 +160,10 @@ public class TrainMapScreen extends Screen {
     private void drawTerrainLayer(DrawContext context, Identifier textureId,
                                   int x0, int y0, int panelW, int panelH, int visibleW, int visibleH) {
         float u0 = terrainOffsetBlocks * TERRAIN_TILE;
+        if ((debugFrames++ % 60) == 0) {
+            System.out.println("[TrainMapDebug] offsetBlocks=" + terrainOffsetBlocks + " u0=" + u0
+                    + " tex=" + (terrainTextureId != null) + " key=" + terrainKey);
+        }
         var matrices = context.getMatrices();
         matrices.push();
         matrices.translate(x0, y0, 0);
@@ -199,6 +206,20 @@ public class TrainMapScreen extends Screen {
             context.fill(px - 1, py - 1, px + 5, py + 5, 0xFF141414);
             context.fill(px, py, px + 4, py + 4, dot.self() ? 0xFF55FFFF : 0xFFFFFFFF);
         }
+    }
+
+    private void drawTabletFrame(DrawContext context, int x0, int y0, int w, int h) {
+        int bezel = 10;
+        int outer = 0xFF15151A;
+        int edge = 0xFF3A3A42;
+        context.fill(x0 - bezel, y0 - bezel, x0 + w + bezel, y0, outer);
+        context.fill(x0 - bezel, y0 + h, x0 + w + bezel, y0 + h + bezel, outer);
+        context.fill(x0 - bezel, y0, x0, y0 + h, outer);
+        context.fill(x0 + w, y0, x0 + w + bezel, y0 + h, outer);
+        context.fill(x0 - 1, y0 - 1, x0 + w + 1, y0, edge);
+        context.fill(x0 - 1, y0 + h, x0 + w + 1, y0 + h + 1, edge);
+        context.fill(x0 - 1, y0, x0, y0 + h, edge);
+        context.fill(x0 + w, y0, x0 + w + 1, y0 + h, edge);
     }
 
     private void drawChunkGrid(DrawContext context, int x0, int y0, int panelW, int panelH,
@@ -310,9 +331,12 @@ public class TrainMapScreen extends Screen {
     private Identifier terrainTexture(Box box, int originX, int originZ, int visibleW, int visibleH) {
         double scrollTotal = System.currentTimeMillis() / 1000.0 * SCROLL_SPEED;
         long epoch = (long) Math.floor(scrollTotal / SCROLL_RESERVE);
+        if (scrollBaseEpoch < 0) {
+            scrollBaseEpoch = epoch;
+        }
         float frac = (float) (scrollTotal - epoch * SCROLL_RESERVE);
         terrainOffsetBlocks = SCROLL_RESERVE - frac;
-        int genOriginX = originX - SCROLL_RESERVE + (int) epoch * SCROLL_RESERVE;
+        int genOriginX = originX - SCROLL_RESERVE + (int) (epoch - scrollBaseEpoch) * SCROLL_RESERVE;
         int genW = visibleW + SCROLL_RESERVE;
         int genH = visibleH;
         String key = genOriginX + ":" + originZ + ":" + genW + "x" + genH + ":"
@@ -388,7 +412,6 @@ public class TrainMapScreen extends Screen {
                         + (long) (entity.getX() * 16) * 7 + (long) (entity.getZ() * 16);
             }
         }
-        itemsHash = itemsHash * 31 + (System.currentTimeMillis() / 2000);
         String key = originX + ":" + originZ + ":" + stripW + "x" + stripH + ":t" + tile + ":"
                 + this.client.world.getRegistryKey().getValue() + ":i" + itemsHash;
         if (key.equals(trainKey) && trainTextureId != null) {
