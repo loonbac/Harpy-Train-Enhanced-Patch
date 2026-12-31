@@ -8,6 +8,7 @@ import enhanced.harpy.localizador.TrainMapItem;
 import enhanced.harpy.network.TrainMapPositionsPayload;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
@@ -37,13 +38,8 @@ import org.lwjgl.glfw.GLFW;
 public final class HeldTrainMap {
     private static final Identifier BODY = Identifier.of("harpy_train_enhanced", "textures/gui/tablet_body.png");
     private static final Identifier COMPASS = Identifier.of("harpy_train_enhanced", "textures/gui/compass.png");
-    private static final float K = 0.46f;
-    private static final float BODY_W = 232.0f * K;
-    private static final float BODY_H = 136.0f * K;
-    private static final float SCREEN_INSET_X = 16.0f * K;
-    private static final float SCREEN_INSET_Y = 14.0f * K;
-    private static final float SCREEN_W = 200.0f * K;
-    private static final float SCREEN_H = 108.0f * K;
+    private static float animProgress;
+    private static long lastAnimMs;
     private static final int FULL_BRIGHT = 0xF000F0;
 
     private static boolean prevPlus;
@@ -54,13 +50,10 @@ public final class HeldTrainMap {
 
     public interface ArmRenderer {
         void render(MatrixStack matrices, VertexConsumerProvider consumers, int light,
-                    float equipProgress, float swingProgress);
+                    float equipProgress, float swingProgress, Arm arm);
     }
 
     public static boolean active(AbstractClientPlayerEntity player, Hand hand, ItemStack stack) {
-        if (!TrainMapClientState.tabletRaised) {
-            return false;
-        }
         if (hand != Hand.MAIN_HAND || !stack.isOf(TrainMapItem.ITEM)) {
             return false;
         }
@@ -78,37 +71,68 @@ public final class HeldTrainMap {
     public static void render(MatrixStack matrices, VertexConsumerProvider consumers, int light,
                               float equipProgress, float swingProgress, float partialTick,
                               ArmRenderer arm) {
-        float side = -1.0f;
+        long now = System.currentTimeMillis();
+        if (lastAnimMs == 0) {
+            lastAnimMs = now;
+        }
+        float dt = Math.min(0.1f, (now - lastAnimMs) / 1000.0f);
+        lastAnimMs = now;
+        var playerRef = MinecraftClient.getInstance().player;
+        boolean consult = playerRef != null && (playerRef.isUsingItem()
+                || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(),
+                        GLFW.GLFW_MOUSE_BUTTON_RIGHT));
+        float target = consult ? 1.0f : 0.0f;
+        float step = dt * 2.2f;
+        animProgress += Math.max(-step, Math.min(step, target - animProgress));
+        float a = animProgress;
+
+        // Both arms grip the tablet at its lower corners (two-handed map style).
+        for (float s : new float[]{1.0f, -1.0f}) {
+            matrices.push();
+            float armX = s * (0.125f + 0.20f * a);
+            matrices.translate(armX, -0.125f - 0.10f * a, 0.0f);
+            matrices.push();
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(s * 10.0f * (1.0f - 0.5f * a)));
+            arm.render(matrices, consumers, light, equipProgress, swingProgress,
+                    s > 0 ? Arm.RIGHT : Arm.LEFT);
+            matrices.pop();
+            matrices.pop();
+        }
+
         matrices.push();
-        matrices.translate(side * 0.125f, -0.125f, 0.0f);
-        matrices.push();
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 10.0f));
-        arm.render(matrices, consumers, light, equipProgress, swingProgress);
-        matrices.pop();
-        matrices.push();
-        matrices.translate(side * 0.42f, -0.02f + equipProgress * -1.2f, -0.72f);
+        float tx = -1.0f * (0.42f * (1.0f - a) + 0.04f * a);
+        float ty = -0.02f + 0.16f * a + equipProgress * -1.2f;
+        float tz = -0.72f + 0.10f * a;
+        matrices.translate(tx, ty, tz);
         float g = (float) Math.sqrt(swingProgress);
         float h = (float) Math.sin((double) g * Math.PI);
-        matrices.translate(side * -0.5f * h, 0.4f * (float) Math.sin((double) g * Math.PI * 2.0) - 0.3f * h,
-                -0.3f * (float) Math.sin((double) swingProgress * Math.PI));
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * -45.0f));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * h * -30.0f + 8.0f));
+        float swingAmt = 1.0f - a;
+        matrices.translate(-1.0f * -0.5f * h * swingAmt,
+                (0.4f * (float) Math.sin((double) g * Math.PI * 2.0) - 0.3f * h) * swingAmt,
+                -0.3f * (float) Math.sin((double) swingProgress * Math.PI) * swingAmt);
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * -45.0f * swingAmt - 8.0f * a));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((-1.0f * h * -30.0f + 8.0f) * swingAmt));
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0f));
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0f));
         matrices.scale(0.5f, 0.5f, 0.5f);
         matrices.translate(-0.5f, -0.5f, 0.0f);
         matrices.scale(0.0078125f, 0.0078125f, 0.0078125f);
-        drawTablet(matrices, consumers, light, partialTick);
-        matrices.pop();
+        drawTablet(matrices, consumers, light, partialTick, 0.46f + 0.46f * a);
         matrices.pop();
     }
 
-    private static void drawTablet(MatrixStack matrices, VertexConsumerProvider consumers, int light, float partialTick) {
-        float left = (256.0f - 232.0f * K) / 2.0f;
-        float top = (256.0f - 136.0f * K) / 2.0f;
+    private static void drawTablet(MatrixStack matrices, VertexConsumerProvider consumers, int light, float partialTick, float k) {
+        float left = (256.0f - 232.0f * k) / 2.0f;
+        float top = (256.0f - 136.0f * k) / 2.0f;
+        float bodyW = 232.0f * k;
+        float bodyH = 136.0f * k;
+        float screenInsetX = 16.0f * k;
+        float screenInsetY = 14.0f * k;
+        float screenW = 200.0f * k;
+        float screenH = 108.0f * k;
         Matrix4f matrix = matrices.peek().getPositionMatrix();
         quad(consumers.getBuffer(RenderLayer.getText(BODY)), matrix,
-                left, top, BODY_W, BODY_H, 0.0f,
+                left, top, bodyW, bodyH, 0.0f,
                 12.0f / 256.0f, 60.0f / 256.0f, 244.0f / 256.0f, 196.0f / 256.0f, FULL_BRIGHT, -1);
 
         MinecraftClient client = MinecraftClient.getInstance();
@@ -118,7 +142,7 @@ public final class HeldTrainMap {
         pollZoomKeys(client);
         Box box = TrainMapTextures.playArea(client);
         int visibleW = TrainMapClientState.HELD_WIDTHS[TrainMapClientState.heldZoomIdx];
-        int visibleH = Math.max(8, Math.round(visibleW * SCREEN_H / SCREEN_W));
+        int visibleH = Math.max(8, Math.round(visibleW * screenH / screenW));
         double px = MathHelper.lerp(partialTick, client.player.prevX, client.player.getX());
         double pz = MathHelper.lerp(partialTick, client.player.prevZ, client.player.getZ());
         double viewOriginX = px - visibleW / 2.0;
@@ -126,10 +150,10 @@ public final class HeldTrainMap {
         int centerZ = (int) Math.round((box.minZ + box.maxZ) / 2.0);
         int originZ = centerZ - visibleH / 2;
 
-        float sx = left + SCREEN_INSET_X;
-        float sy = top + SCREEN_INSET_Y;
-        float sw = SCREEN_W;
-        float sh = SCREEN_H;
+        float sx = left + screenInsetX;
+        float sy = top + screenInsetY;
+        float sw = screenW;
+        float sh = screenH;
         colorQuad(consumers, matrix, sx, sy, sw, sh, -0.399f, 0xFF000000);
 
         Identifier terrainId = TrainMapTextures.terrainTexture(client, box, originX, originZ, visibleW, visibleH);
@@ -165,16 +189,16 @@ public final class HeldTrainMap {
             }
         }
 
-        drawDots(consumers, matrix, sx, sy, sw, sh, viewOriginX, originZ, visibleW, visibleH, partialTick, px, pz);
-        drawHud(matrices, consumers, sx, sy, sw, sh);
+        drawDots(consumers, matrix, sx, sy, sw, sh, k, viewOriginX, originZ, visibleW, visibleH, partialTick, px, pz);
+        drawHud(matrices, consumers, sx, sy, sw, sh, k);
     }
 
     private static void drawDots(VertexConsumerProvider consumers, Matrix4f matrix,
-                                 float sx, float sy, float sw, float sh,
+                                 float sx, float sy, float sw, float sh, float k,
                                  double originX, double originZ, int visibleW, int visibleH,
                                  float partialTick, double selfPx, double selfPz) {
         MinecraftClient client = MinecraftClient.getInstance();
-        float dot = 5.0f * K;
+        float dot = 5.0f * k;
         for (TrainMapPositionsPayload.Dot dotData : TrainMapClientState.getInterpolated()) {
             double wx;
             double wz;
@@ -204,10 +228,10 @@ public final class HeldTrainMap {
     }
 
     private static void drawHud(MatrixStack matrices, VertexConsumerProvider consumers,
-                                float sx, float sy, float sw, float sh) {
+                                float sx, float sy, float sw, float sh, float k) {
         MinecraftClient client = MinecraftClient.getInstance();
         Matrix4f matrix = matrices.peek().getPositionMatrix();
-        float compassSize = 30.0f * K;
+        float compassSize = 30.0f * k;
         quad(consumers.getBuffer(RenderLayer.getText(COMPASS)), matrix,
                 sx + sw - compassSize - 3.0f, sy + 3.0f, compassSize, compassSize,
                 -0.403f, 0.0f, 0.0f, 1.0f, 1.0f, FULL_BRIGHT, -1);
@@ -216,7 +240,7 @@ public final class HeldTrainMap {
         String biome = "plains";
         if (client.world != null && client.player != null) {
             biome = client.world.getBiome(client.player.getBlockPos()).getKey()
-                    .map(k -> k.getValue().getPath()).orElse("?");
+                    .map(key -> key.getValue().getPath()).orElse("?");
         }
         String line1 = Text.translatable("screen.harpy_train_enhanced.train_map.info_map").getString().toUpperCase();
         String line2 = client.player != null
@@ -226,9 +250,11 @@ public final class HeldTrainMap {
                 : "";
         String line3 = Text.translatable("screen.harpy_train_enhanced.train_map.info_biome", biome)
                 .getString().toUpperCase();
+        int infoW = Math.max(font.getWidth(line1), Math.max(font.getWidth(line2), font.getWidth(line3)));
+        colorQuad(consumers, matrix, sx + 1.0f, sy + 1.0f, infoW * 0.38f + 5.0f, 3 * 10.0f * 0.38f + 4.0f, -0.4025f, 0xAA000000);
         matrices.push();
         matrices.translate(sx + 3.0f, sy + 3.0f, -0.403f);
-        matrices.scale(0.3f, 0.3f, 0.3f);
+        matrices.scale(0.38f, 0.38f, 0.38f);
         Matrix4f textMatrix = matrices.peek().getPositionMatrix();
         font.draw(Text.literal(line1), 0.0f, 0.0f, 0xFFFFFF, true,
                 textMatrix, consumers, TextRenderer.TextLayerType.NORMAL, 0, FULL_BRIGHT);
