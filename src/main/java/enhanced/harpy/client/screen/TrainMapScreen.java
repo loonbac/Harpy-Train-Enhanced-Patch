@@ -27,6 +27,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Heightmap;
@@ -83,7 +84,11 @@ public class TrainMapScreen extends Screen {
         int visibleW = Math.max(8, panelW / pxPerBlock);
         int visibleH = Math.max(8, panelH / pxPerBlock);
         int centerX = this.client.player != null ? this.client.player.getBlockX() : (int) box.getCenter().x;
-        double exactCenterX = this.client.player != null ? this.client.player.getX() : box.getCenter().x;
+        double px = this.client.player != null
+                ? MathHelper.lerp(delta, this.client.player.prevX, this.client.player.getX()) : box.getCenter().x;
+        double pz = this.client.player != null
+                ? MathHelper.lerp(delta, this.client.player.prevZ, this.client.player.getZ()) : box.getCenter().z;
+        double exactCenterX = px;
         int centerZ = (int) Math.round((box.minZ + box.maxZ) / 2.0);
         int snapStep = Math.max(1, 64 / pxPerBlock);
         int originX = snap(centerX - visibleW / 2, snapStep);
@@ -108,7 +113,7 @@ public class TrainMapScreen extends Screen {
 
         drawTabletFrame(context, x0, y0, panelW, panelH);
         drawChunkGrid(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
-        drawDots(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH);
+        drawDots(context, x0, y0, panelW, panelH, originX, originZ, visibleW, visibleH, delta, px, pz);
         matrices.pop();
         context.disableScissor();
         drawInfoBox(context, x0, y0);
@@ -171,9 +176,9 @@ public class TrainMapScreen extends Screen {
         matrices.translate(x0, y0, 0);
         matrices.scale(panelW / (float) (visibleW * TERRAIN_TILE),
                 panelH / (float) (visibleH * TERRAIN_TILE), 1.0F);
-        context.drawTexture(textureId, 0, 0, u0, 0.0F,
+        context.drawTexture(textureId, 0, 0, u0, 8 * TERRAIN_TILE,
                 visibleW * TERRAIN_TILE, visibleH * TERRAIN_TILE,
-                (visibleW + SCROLL_RESERVE) * TERRAIN_TILE, visibleH * TERRAIN_TILE);
+                (visibleW + SCROLL_RESERVE) * TERRAIN_TILE, (visibleH + 16) * TERRAIN_TILE);
         matrices.pop();
     }
 
@@ -190,23 +195,44 @@ public class TrainMapScreen extends Screen {
         int destY = y0 + Math.round((stripOriginZ - originZ) * scaleY);
         var matrices = context.getMatrices();
         matrices.push();
-        matrices.translate(destX, destY, 0);
-        matrices.scale(scaleX / trainTile, scaleY / trainTile, 1.0F);
+        matrices.translate(destX - 1, destY - 1, 0);
+        matrices.scale((stripW * scaleX + 2) / (float) (stripW * trainTile),
+                (stripH * scaleY + 2) / (float) (stripH * trainTile), 1.0F);
         context.drawTexture(textureId, 0, 0, 0.0F, 0.0F,
                 stripW * trainTile, stripH * trainTile, stripW * trainTile, stripH * trainTile);
         matrices.pop();
     }
 
     private void drawDots(DrawContext context, int x0, int y0, int panelW, int panelH,
-                          double originX, double originZ, double spanX, double spanZ) {
+                          double originX, double originZ, double spanX, double spanZ,
+                          float partialTick, double selfPx, double selfPz) {
         for (TrainMapPositionsPayload.Dot dot : TrainMapClientState.getInterpolated()) {
-            int px = x0 + (int) ((dot.x() - originX) / Math.max(1.0, spanX) * panelW);
-            int py = y0 + (int) ((dot.z() - originZ) / Math.max(1.0, spanZ) * panelH);
-            if (px < x0 || px > x0 + panelW - 5 || py < y0 || py > y0 + panelH - 5) {
+            double wx;
+            double wz;
+            if (dot.self()) {
+                wx = selfPx;
+                wz = selfPz;
+            } else {
+                var other = this.client.world != null ? this.client.world.getPlayerByUuid(dot.id()) : null;
+                if (other != null) {
+                    wx = MathHelper.lerp(partialTick, other.prevX, other.getX());
+                    wz = MathHelper.lerp(partialTick, other.prevZ, other.getZ());
+                } else {
+                    wx = dot.x();
+                    wz = dot.z();
+                }
+            }
+            float sx = x0 + (float) ((wx - originX) / Math.max(1.0, spanX) * panelW);
+            float sy = y0 + (float) ((wz - originZ) / Math.max(1.0, spanZ) * panelH);
+            if (sx < x0 - 8 || sx > x0 + panelW + 8 || sy < y0 - 8 || sy > y0 + panelH + 8) {
                 continue;
             }
-            context.fill(px - 1, py - 1, px + 5, py + 5, 0xFF141414);
-            context.fill(px, py, px + 4, py + 4, dot.self() ? 0xFF55FFFF : 0xFFFFFFFF);
+            var matrices = context.getMatrices();
+            matrices.push();
+            matrices.translate(sx, sy, 0.0F);
+            context.fill(-4, -4, 4, 4, 0xFF141414);
+            context.fill(-3, -3, 3, 3, dot.self() ? 0xFF55FFFF : 0xFFFFFFFF);
+            matrices.pop();
         }
     }
 
@@ -337,7 +363,8 @@ public class TrainMapScreen extends Screen {
         int genOriginX = (int) (Math.floorDiv(anchor, 64) * 64 - 64);
         terrainU0Px = (float) ((anchorF - genOriginX) * TERRAIN_TILE);
         int genW = visibleW + SCROLL_RESERVE;
-        int genH = visibleH;
+        int genOriginZ = originZ - 8;
+        int genH = visibleH + 16;
         String key = genOriginX + ":" + originZ + ":" + genW + "x" + genH + ":"
                 + this.client.world.getRegistryKey().getValue();
         if (key.equals(terrainKey) && terrainTextureId != null) {
@@ -350,12 +377,12 @@ public class TrainMapScreen extends Screen {
             int minY = Integer.MAX_VALUE;
             int maxY = Integer.MIN_VALUE;
             for (int z = 0; z < genH; z++) {
-                int worldZ = originZ + z;
+                int worldZ = genOriginZ + z;
                 for (int x = 0; x < genW; x++) {
                     int worldX = genOriginX + x;
                     int idx = z * genW + x;
-                    boolean insideTrain = worldX >= box.minX && worldX < box.maxX
-                            && worldZ >= box.minZ && worldZ < box.maxZ;
+                    boolean insideTrain = worldX >= box.minX + 1 && worldX < box.maxX - 1
+                            && worldZ >= box.minZ + 1 && worldZ < box.maxZ - 1;
                     columns[idx] = insideTrain ? null : sampleColumn(mutable, box, worldX, worldZ, false);
                     heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
                     if (columns[idx] != null && heights[idx] > this.client.world.getBottomY()) {
@@ -377,7 +404,7 @@ public class TrainMapScreen extends Screen {
                         continue;
                     }
                     writeColumn(image, box, column, heights, idx, x, z, genW, genH,
-                            genOriginX, originZ, TERRAIN_TILE, tileCache, fluidCache, tintPos, range);
+                            genOriginX, genOriginZ, TERRAIN_TILE, tileCache, fluidCache, tintPos, range);
                 }
             }
             if (terrainTexture != null) {
