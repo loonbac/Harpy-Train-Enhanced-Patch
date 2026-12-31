@@ -50,10 +50,10 @@ public class TrainMapScreen extends Screen {
     private static final int FALLBACK = 0x3A3A3A;
 
     private static String terrainKey;
+    private static long terrainAnchor;
+    private static int terrainGenOriginX;
     private static NativeImageBackedTexture terrainTexture;
     private static Identifier terrainTextureId;
-    private static float terrainOffsetBlocks;
-    private static long scrollBaseEpoch = -1;
 
     private static String trainKey;
     private static NativeImageBackedTexture trainTexture;
@@ -61,7 +61,6 @@ public class TrainMapScreen extends Screen {
     private static int trainTile = 16;
 
     private int zoomIdx = 1;
-    private static int debugFrames;
     private boolean tabHeld;
     private int zoomInX, zoomInY, zoomOutX, zoomOutY;
 
@@ -86,9 +85,8 @@ public class TrainMapScreen extends Screen {
         int visibleH = Math.max(8, panelH / pxPerBlock);
         int centerX = this.client.player != null ? this.client.player.getBlockX() : (int) box.getCenter().x;
         int centerZ = (int) Math.round((box.minZ + box.maxZ) / 2.0);
-        int snapStep = Math.max(1, 64 / pxPerBlock);
-        int originX = snap(centerX - visibleW / 2, snapStep);
-        int originZ = snap(centerZ - visibleH / 2, snapStep);
+        int originX = centerX - visibleW / 2;
+        int originZ = centerZ - visibleH / 2;
 
         Identifier terrainId = this.terrainTexture(box, originX, originZ, visibleW, visibleH);
         if (terrainId != null) {
@@ -159,11 +157,7 @@ public class TrainMapScreen extends Screen {
 
     private void drawTerrainLayer(DrawContext context, Identifier textureId,
                                   int x0, int y0, int panelW, int panelH, int visibleW, int visibleH) {
-        float u0 = terrainOffsetBlocks * TERRAIN_TILE;
-        if ((debugFrames++ % 60) == 0) {
-            System.out.println("[TrainMapDebug] offsetBlocks=" + terrainOffsetBlocks + " u0=" + u0
-                    + " tex=" + (terrainTextureId != null) + " key=" + terrainKey);
-        }
+        float u0 = (terrainAnchor - terrainGenOriginX) * (float) TERRAIN_TILE;
         var matrices = context.getMatrices();
         matrices.push();
         matrices.translate(x0, y0, 0);
@@ -330,13 +324,10 @@ public class TrainMapScreen extends Screen {
 
     private Identifier terrainTexture(Box box, int originX, int originZ, int visibleW, int visibleH) {
         double scrollTotal = System.currentTimeMillis() / 1000.0 * SCROLL_SPEED;
-        long epoch = (long) Math.floor(scrollTotal / SCROLL_RESERVE);
-        if (scrollBaseEpoch < 0) {
-            scrollBaseEpoch = epoch;
-        }
-        float frac = (float) (scrollTotal - epoch * SCROLL_RESERVE);
-        terrainOffsetBlocks = SCROLL_RESERVE - frac;
-        int genOriginX = originX - SCROLL_RESERVE + (int) (epoch - scrollBaseEpoch) * SCROLL_RESERVE;
+        long anchor = (long) Math.floor(originX - scrollTotal);
+        int genOriginX = (int) (Math.floorDiv(anchor, 64) * 64 - 64);
+        terrainAnchor = anchor;
+        terrainGenOriginX = genOriginX;
         int genW = visibleW + SCROLL_RESERVE;
         int genH = visibleH;
         String key = genOriginX + ":" + originZ + ":" + genW + "x" + genH + ":"
