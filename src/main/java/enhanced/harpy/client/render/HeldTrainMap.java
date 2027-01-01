@@ -90,12 +90,15 @@ public final class HeldTrainMap {
         animProgress += Math.max(-step, Math.min(step, target - animProgress));
         float a = animProgress;
         float swingAmt = 1.0f - a;
+        if (consult || a > 0.01f) {
+            swingProgress = 0.0f;
+        }
 
         matrices.push();
         float bob = -0.2f * (float) Math.sin((double) swingProgress * Math.PI);
         float bobZ = -0.4f * (float) Math.sin((double) Math.sqrt(swingProgress) * Math.PI);
         matrices.translate(0.0f, -bob / 2.0f * swingAmt, bobZ * swingAmt);
-        float ty = -0.14f + 0.10f * a + equipProgress * -1.2f;
+        float ty = -0.14f + 0.10f * a + equipProgress * -1.2f * (1.0f - a);
         float tz = -0.72f + 0.12f * a;
         matrices.translate(0.0f, ty, tz);
         float g = (float) Math.sqrt(swingProgress);
@@ -227,9 +230,9 @@ public final class HeldTrainMap {
         float discCx = sx + sw - compassSize - 3.0f + compassSize / 2.0f;
         float discCy = sy + 3.0f + compassSize / 2.0f;
         float discR = compassSize / 2.0f + 3.0f;
-        for (float dy = -discR; dy <= discR; dy += 2.0f) {
+        for (float dy = -discR; dy <= discR; dy += 0.5f) {
             float half = (float) Math.sqrt(Math.max(0.0f, discR * discR - dy * dy));
-            colorQuad(consumers, matrices.peek(), discCx - half, discCy + dy, half * 2.0f, 2.0f, -0.05f, 0x99101216);
+            colorQuad(consumers, matrices.peek(), discCx - half, discCy + dy, half * 2.0f, 0.55f, -0.05f, 0x99101216);
         }
         quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(COMPASS)), matrices.peek(),
                 sx + sw - compassSize - 3.0f, sy + 3.0f, compassSize, compassSize,
@@ -250,10 +253,10 @@ public final class HeldTrainMap {
         String line3 = Text.translatable("screen.harpy_train_enhanced.train_map.info_biome", biome)
                 .getString().toUpperCase();
         int infoW = Math.max(font.getWidth(line1), Math.max(font.getWidth(line2), font.getWidth(line3)));
-        float ts = 0.45f * k;
-        colorQuad(consumers, matrices.peek(), sx + 1.0f, sy + 1.0f, infoW * ts + 4.0f * k, 3 * 10.0f * ts + 4.0f * k, -0.05f, 0xAA000000);
+        float ts = Math.max(0.38f, 0.50f * k);
+        colorQuad(consumers, matrices.peek(), sx + 2.0f, sy + 2.0f, infoW * ts + 4.0f * k, 3 * 10.0f * ts + 4.0f * k, -0.05f, 0xAA000000);
         matrices.push();
-        matrices.translate(sx + 3.0f, sy + 3.0f, -0.07f);
+        matrices.translate(sx + 2.0f + 2.0f * k, sy + 2.0f + 2.0f * k, -0.07f);
         matrices.scale(ts, ts, ts);
         Matrix4f textMatrix = matrices.peek().getPositionMatrix();
         font.draw(Text.literal(line1), 0.0f, 0.0f, 0xFFFFFFFF, true,
