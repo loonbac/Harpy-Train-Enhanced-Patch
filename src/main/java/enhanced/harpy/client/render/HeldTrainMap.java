@@ -10,6 +10,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -132,7 +133,7 @@ public final class HeldTrainMap {
         float screenW = 200.0f * k;
         float screenH = 108.0f * k;
         Matrix4f matrix = matrices.peek().getPositionMatrix();
-        quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(BODY)), matrix,
+        quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(BODY)), matrices.peek(),
                 left, top, bodyW, bodyH, 0.0f,
                 12.0f / 256.0f, 60.0f / 256.0f, 244.0f / 256.0f, 196.0f / 256.0f, FULL_BRIGHT, -1);
 
@@ -162,7 +163,7 @@ public final class HeldTrainMap {
             int texW = (visibleW + 160) * TrainMapTextures.TERRAIN_TILE;
             float u0 = TrainMapTextures.terrainU0Px() / texW;
             float u1 = u0 + (float) visibleW / (visibleW + 160);
-            quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(terrainId)), matrix,
+            quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(terrainId)), matrices.peek(),
                     sx, sy, sw, sh, -0.400f, u0, 0.0f, u1, 1.0f, FULL_BRIGHT, -1);
         }
 
@@ -185,7 +186,7 @@ public final class HeldTrainMap {
                 float v0 = (y0c - ty) / th;
                 float u1 = u0 + (x1c - x0c) / tw;
                 float v1 = v0 + (y1c - y0c) / th;
-                quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(trainId)), matrix,
+                quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(trainId)), matrices.peek(),
                         x0c, y0c, x1c - x0c, y1c - y0c, -0.401f, u0, v0, u1, v1, FULL_BRIGHT, -1);
             }
         }
@@ -240,7 +241,7 @@ public final class HeldTrainMap {
             float half = (float) Math.sqrt(Math.max(0.0f, discR * discR - dy * dy));
             colorQuad(consumers, matrix, discCx - half, discCy + dy, half * 2.0f, 2.0f, -0.4025f, 0x99101216);
         }
-        quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(COMPASS)), matrix,
+        quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(COMPASS)), matrices.peek(),
                 sx + sw - compassSize - 3.0f, sy + 3.0f, compassSize, compassSize,
                 -0.403f, 0.0f, 0.0f, 1.0f, 1.0f, FULL_BRIGHT, -1);
 
@@ -287,12 +288,13 @@ public final class HeldTrainMap {
         prevMinus = minus;
     }
 
-    private static void quad(VertexConsumer buffer, Matrix4f matrix, float x, float y, float w, float h,
+    private static void quad(VertexConsumer buffer, MatrixStack.Entry entry, float x, float y, float w, float h,
                              float z, float u0, float v0, float u1, float v1, int light, int color) {
-        buffer.vertex(matrix, x, y + h, z).color(color).texture(u0, v1).light(light);
-        buffer.vertex(matrix, x + w, y + h, z).color(color).texture(u1, v1).light(light);
-        buffer.vertex(matrix, x + w, y, z).color(color).texture(u1, v0).light(light);
-        buffer.vertex(matrix, x, y, z).color(color).texture(u0, v0).light(light);
+        Matrix4f matrix = entry.getPositionMatrix();
+        buffer.vertex(matrix, x, y + h, z).color(color).texture(u0, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, 1.0f);
+        buffer.vertex(matrix, x + w, y + h, z).color(color).texture(u1, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, 1.0f);
+        buffer.vertex(matrix, x + w, y, z).color(color).texture(u1, v0).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, 1.0f);
+        buffer.vertex(matrix, x, y, z).color(color).texture(u0, v0).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, 1.0f);
     }
 
     private static void colorQuad(VertexConsumerProvider consumers, Matrix4f matrix,
