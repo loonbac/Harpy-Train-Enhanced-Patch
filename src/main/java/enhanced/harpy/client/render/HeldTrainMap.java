@@ -95,8 +95,9 @@ public final class HeldTrainMap {
         float bob = -0.2f * (float) Math.sin((double) swingProgress * Math.PI);
         float bobZ = -0.4f * (float) Math.sin((double) Math.sqrt(swingProgress) * Math.PI);
         matrices.translate(0.0f, -bob / 2.0f * swingAmt, bobZ * swingAmt);
-        float ty = -0.10f - 0.36f * a + equipProgress * -1.2f;
-        matrices.translate(0.0f, ty, -0.72f);
+        float ty = -0.14f + 0.10f * a + equipProgress * -1.2f;
+        float tz = -0.72f + 0.12f * a;
+        matrices.translate(0.0f, ty, tz);
         float g = (float) Math.sqrt(swingProgress);
         float h = (float) Math.sin((double) g * Math.PI);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * -45.0f * swingAmt));
@@ -111,15 +112,15 @@ public final class HeldTrainMap {
         matrices.scale(0.5f, 0.5f, 0.5f);
         matrices.translate(-0.5f, -0.5f, 0.0f);
         matrices.scale(0.0078125f, 0.0078125f, 0.0078125f);
-        drawTablet(matrices, consumers, light, partialTick, 0.46f + 0.46f * a);
+        drawTablet(matrices, consumers, light, partialTick, 0.68f + 0.24f * a);
         matrices.pop();
     }
 
     private static void drawTablet(MatrixStack matrices, VertexConsumerProvider consumers, int light, float partialTick, float k) {
-        float left = (256.0f - 232.0f * k) / 2.0f;
-        float top = 0.0f;
         float bodyW = 232.0f * k;
         float bodyH = 136.0f * k;
+        float left = (128.0f - bodyW) / 2.0f;
+        float top = 134.0f - bodyH;
         float screenInsetX = 16.0f * k;
         float screenInsetY = 14.0f * k;
         float screenW = 200.0f * k;
@@ -249,10 +250,11 @@ public final class HeldTrainMap {
         String line3 = Text.translatable("screen.harpy_train_enhanced.train_map.info_biome", biome)
                 .getString().toUpperCase();
         int infoW = Math.max(font.getWidth(line1), Math.max(font.getWidth(line2), font.getWidth(line3)));
-        colorQuad(consumers, matrices.peek(), sx + 1.0f, sy + 1.0f, infoW * 0.5f + 5.0f, 3 * 10.0f * 0.5f + 4.0f, -0.05f, 0xAA000000);
+        float ts = 0.45f * k;
+        colorQuad(consumers, matrices.peek(), sx + 1.0f, sy + 1.0f, infoW * ts + 4.0f * k, 3 * 10.0f * ts + 4.0f * k, -0.05f, 0xAA000000);
         matrices.push();
         matrices.translate(sx + 3.0f, sy + 3.0f, -0.07f);
-        matrices.scale(0.5f, 0.5f, 0.5f);
+        matrices.scale(ts, ts, ts);
         Matrix4f textMatrix = matrices.peek().getPositionMatrix();
         font.draw(Text.literal(line1), 0.0f, 0.0f, 0xFFFFFFFF, true,
                 textMatrix, consumers, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, FULL_BRIGHT);
