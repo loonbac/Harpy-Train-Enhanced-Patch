@@ -85,39 +85,40 @@ public final class HeldTrainMap {
         float step = dt * 2.2f;
         animProgress += Math.max(-step, Math.min(step, target - animProgress));
         float a = animProgress;
+        float swingAmt = 1.0f - a;
 
-        // Both arms grip the tablet at its lower corners (two-handed map style).
-        for (float s : new float[]{1.0f, -1.0f}) {
+        // Rest pose: right arm holding from below (vanilla one-hand map arm).
+        if (a < 0.5f) {
             matrices.push();
-            float armX = s * (0.125f + 0.25f * a);
-            matrices.translate(armX, -0.125f + 0.05f * a, 0.0f);
+            matrices.translate(0.125f, -0.125f, 0.0f);
             matrices.push();
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(s * 10.0f * (1.0f - 0.5f * a)));
-            arm.render(matrices, consumers, light, equipProgress, swingProgress,
-                    s > 0 ? Arm.RIGHT : Arm.LEFT);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(10.0f));
+            arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.RIGHT);
             matrices.pop();
             matrices.pop();
         }
 
         matrices.push();
-        float tx = -0.42f * (1.0f - a);
-        float ty = -0.02f + 0.30f * a + equipProgress * -1.2f;
-        float tz = -0.72f + 0.10f * a;
-        matrices.translate(tx, ty, tz);
+        float bob = -0.2f * (float) Math.sin((double) swingProgress * Math.PI);
+        float bobZ = -0.4f * (float) Math.sin((double) Math.sqrt(swingProgress) * Math.PI);
+        matrices.translate(0.0f, -bob / 2.0f * swingAmt, bobZ * swingAmt);
+        float ty = -0.10f - 0.36f * a + equipProgress * -1.2f;
+        matrices.translate(0.0f, ty, -0.72f);
         float g = (float) Math.sqrt(swingProgress);
         float h = (float) Math.sin((double) g * Math.PI);
-        float swingAmt = 1.0f - a;
-        matrices.translate(-1.0f * -0.5f * h * swingAmt,
-                (0.4f * (float) Math.sin((double) g * Math.PI * 2.0) - 0.3f * h) * swingAmt,
-                -0.3f * (float) Math.sin((double) swingProgress * Math.PI) * swingAmt);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * -45.0f * swingAmt - 8.0f * a));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((-1.0f * h * -30.0f + 8.0f) * swingAmt));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0f));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0f));
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * -45.0f * swingAmt - 85.0f * a));
+        if (a >= 0.5f) {
+            matrices.push();
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f));
+            arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.RIGHT);
+            arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.LEFT);
+            matrices.pop();
+        }
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * 20.0f * swingAmt));
         matrices.scale(0.5f, 0.5f, 0.5f);
         matrices.translate(-0.5f, -0.5f, 0.0f);
         matrices.scale(0.0078125f, 0.0078125f, 0.0078125f);
-        drawTablet(matrices, consumers, light, partialTick, 0.46f + 0.64f * a);
+        drawTablet(matrices, consumers, light, partialTick, 0.46f + 0.46f * a);
         matrices.pop();
     }
 
@@ -260,15 +261,15 @@ public final class HeldTrainMap {
         int infoW = Math.max(font.getWidth(line1), Math.max(font.getWidth(line2), font.getWidth(line3)));
         colorQuad(consumers, matrix, sx + 1.0f, sy + 1.0f, infoW * 0.5f + 5.0f, 3 * 10.0f * 0.5f + 4.0f, -0.4025f, 0xAA000000);
         matrices.push();
-        matrices.translate(sx + 3.0f, sy + 3.0f, -0.403f);
+        matrices.translate(sx + 3.0f, sy + 3.0f, -0.41f);
         matrices.scale(0.5f, 0.5f, 0.5f);
         Matrix4f textMatrix = matrices.peek().getPositionMatrix();
         font.draw(Text.literal(line1), 0.0f, 0.0f, 0xFFFFFFFF, true,
-                textMatrix, consumers, TextRenderer.TextLayerType.NORMAL, 0, FULL_BRIGHT);
+                textMatrix, consumers, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, FULL_BRIGHT);
         font.draw(Text.literal(line2), 0.0f, 10.0f, 0xFFBBBBBB, true,
-                textMatrix, consumers, TextRenderer.TextLayerType.NORMAL, 0, FULL_BRIGHT);
+                textMatrix, consumers, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, FULL_BRIGHT);
         font.draw(Text.literal(line3), 0.0f, 20.0f, 0xFFBBBBBB, true,
-                textMatrix, consumers, TextRenderer.TextLayerType.NORMAL, 0, FULL_BRIGHT);
+                textMatrix, consumers, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, FULL_BRIGHT);
         matrices.pop();
     }
 
