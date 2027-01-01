@@ -82,9 +82,7 @@ public final class HeldTrainMap {
         float dt = Math.min(0.1f, (now - lastAnimMs) / 1000.0f);
         lastAnimMs = now;
         var playerRef = MinecraftClient.getInstance().player;
-        boolean consult = playerRef != null && (playerRef.isUsingItem()
-                || GLFW.glfwGetMouseButton(MinecraftClient.getInstance().getWindow().getHandle(),
-                        GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS);
+        boolean consult = playerRef != null && playerRef.isUsingItem();
         float target = consult ? 1.0f : 0.0f;
         float step = dt * 2.2f;
         animProgress += Math.max(-step, Math.min(step, target - animProgress));
@@ -103,13 +101,12 @@ public final class HeldTrainMap {
         matrices.translate(0.0f, ty, tz);
         float g = (float) Math.sqrt(swingProgress);
         float h = (float) Math.sin((double) g * Math.PI);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * -45.0f * swingAmt));
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * -20.0f * swingAmt));
         matrices.push();
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f));
         arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.RIGHT);
         arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.LEFT);
         matrices.pop();
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * 20.0f * swingAmt));
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0f));
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0f));
         matrices.scale(0.5f, 0.5f, 0.5f);
