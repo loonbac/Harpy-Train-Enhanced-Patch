@@ -90,15 +90,15 @@ public final class HeldTrainMap {
         animProgress += Math.max(-step, Math.min(step, target - animProgress));
         float a = animProgress;
         float swingAmt = 1.0f - a;
-        int selectedSlot = playerRef != null ? playerRef.getInventory().selectedSlot : -1;
-        if (selectedSlot != lastSelectedSlot) {
-            lastSelectedSlot = selectedSlot;
+        int slot = playerRef != null ? playerRef.getInventory().selectedSlot : -1;
+        if (slot != lastSelectedSlot) {
+            lastSelectedSlot = slot;
             allowEquipAnim = true;
         }
-        if (allowEquipAnim && equipProgress <= 0.001f) {
+        if (equipProgress <= 0.01f) {
             allowEquipAnim = false;
         }
-        float effectiveEquip = allowEquipAnim ? equipProgress : 0.0f;
+        float effEquip = (allowEquipAnim && !consult && a <= 0.01f) ? equipProgress : 0.0f;
         if (consult || a > 0.01f) {
             swingProgress = 0.0f;
         }
@@ -107,7 +107,7 @@ public final class HeldTrainMap {
         float bob = -0.2f * (float) Math.sin((double) swingProgress * Math.PI);
         float bobZ = -0.4f * (float) Math.sin((double) Math.sqrt(swingProgress) * Math.PI);
         matrices.translate(0.0f, -bob / 2.0f * swingAmt, bobZ * swingAmt);
-        float ty = -0.14f + 0.10f * a + effectiveEquip * -1.2f * (1.0f - a);
+        float ty = -0.14f + 0.10f * a + effEquip * -1.2f;
         float tz = -0.72f + 0.12f * a;
         matrices.translate(0.0f, ty, tz);
         float g = (float) Math.sqrt(swingProgress);
