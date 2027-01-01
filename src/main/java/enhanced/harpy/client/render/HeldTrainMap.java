@@ -132,7 +132,7 @@ public final class HeldTrainMap {
         float screenW = 200.0f * k;
         float screenH = 108.0f * k;
         Matrix4f matrix = matrices.peek().getPositionMatrix();
-        quad(consumers.getBuffer(RenderLayer.getText(BODY)), matrix,
+        quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(BODY)), matrix,
                 left, top, bodyW, bodyH, 0.0f,
                 12.0f / 256.0f, 60.0f / 256.0f, 244.0f / 256.0f, 196.0f / 256.0f, FULL_BRIGHT, -1);
 
@@ -162,7 +162,7 @@ public final class HeldTrainMap {
             int texW = (visibleW + 160) * TrainMapTextures.TERRAIN_TILE;
             float u0 = TrainMapTextures.terrainU0Px() / texW;
             float u1 = u0 + (float) visibleW / (visibleW + 160);
-            quad(consumers.getBuffer(RenderLayer.getText(terrainId)), matrix,
+            quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(terrainId)), matrix,
                     sx, sy, sw, sh, -0.400f, u0, 0.0f, u1, 1.0f, FULL_BRIGHT, -1);
         }
 
@@ -185,7 +185,7 @@ public final class HeldTrainMap {
                 float v0 = (y0c - ty) / th;
                 float u1 = u0 + (x1c - x0c) / tw;
                 float v1 = v0 + (y1c - y0c) / th;
-                quad(consumers.getBuffer(RenderLayer.getText(trainId)), matrix,
+                quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(trainId)), matrix,
                         x0c, y0c, x1c - x0c, y1c - y0c, -0.401f, u0, v0, u1, v1, FULL_BRIGHT, -1);
             }
         }
@@ -240,7 +240,7 @@ public final class HeldTrainMap {
             float half = (float) Math.sqrt(Math.max(0.0f, discR * discR - dy * dy));
             colorQuad(consumers, matrix, discCx - half, discCy + dy, half * 2.0f, 2.0f, -0.4025f, 0x99101216);
         }
-        quad(consumers.getBuffer(RenderLayer.getText(COMPASS)), matrix,
+        quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(COMPASS)), matrix,
                 sx + sw - compassSize - 3.0f, sy + 3.0f, compassSize, compassSize,
                 -0.403f, 0.0f, 0.0f, 1.0f, 1.0f, FULL_BRIGHT, -1);
 
