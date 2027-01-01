@@ -124,7 +124,7 @@ public final class HeldTrainMap {
 
     private static void drawTablet(MatrixStack matrices, VertexConsumerProvider consumers, int light, float partialTick, float k) {
         float left = (256.0f - 232.0f * k) / 2.0f;
-        float top = (256.0f - 136.0f * k) / 2.0f;
+        float top = 0.0f;
         float bodyW = 232.0f * k;
         float bodyH = 136.0f * k;
         float screenInsetX = 16.0f * k;
