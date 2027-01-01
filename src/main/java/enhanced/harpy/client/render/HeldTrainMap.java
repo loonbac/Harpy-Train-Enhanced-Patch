@@ -15,6 +15,8 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.item.ItemRenderer;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
@@ -39,6 +41,7 @@ import org.lwjgl.glfw.GLFW;
 public final class HeldTrainMap {
     private static final Identifier BODY = Identifier.of("harpy_train_enhanced", "textures/gui/tablet_body.png");
     private static final Identifier COMPASS = Identifier.of("harpy_train_enhanced", "textures/gui/compass.png");
+    private static Identifier whiteTex;
     private static float animProgress;
     private static long lastAnimMs;
     private static final int FULL_BRIGHT = 0xF000F0;
@@ -88,17 +91,6 @@ public final class HeldTrainMap {
         float a = animProgress;
         float swingAmt = 1.0f - a;
 
-        // Rest pose: right arm holding from below (vanilla one-hand map arm).
-        if (a < 0.5f) {
-            matrices.push();
-            matrices.translate(0.125f, -0.125f, 0.0f);
-            matrices.push();
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(10.0f));
-            arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.RIGHT);
-            matrices.pop();
-            matrices.pop();
-        }
-
         matrices.push();
         float bob = -0.2f * (float) Math.sin((double) swingProgress * Math.PI);
         float bobZ = -0.4f * (float) Math.sin((double) Math.sqrt(swingProgress) * Math.PI);
@@ -107,15 +99,15 @@ public final class HeldTrainMap {
         matrices.translate(0.0f, ty, -0.72f);
         float g = (float) Math.sqrt(swingProgress);
         float h = (float) Math.sin((double) g * Math.PI);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * -45.0f * swingAmt - 85.0f * a));
-        if (a >= 0.5f) {
-            matrices.push();
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f));
-            arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.RIGHT);
-            arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.LEFT);
-            matrices.pop();
-        }
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * -45.0f * swingAmt));
+        matrices.push();
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f));
+        arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.RIGHT);
+        arm.render(matrices, consumers, light, equipProgress, swingProgress, Arm.LEFT);
+        matrices.pop();
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * 20.0f * swingAmt));
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0f));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0f));
         matrices.scale(0.5f, 0.5f, 0.5f);
         matrices.translate(-0.5f, -0.5f, 0.0f);
         matrices.scale(0.0078125f, 0.0078125f, 0.0078125f);
@@ -132,7 +124,6 @@ public final class HeldTrainMap {
         float screenInsetY = 14.0f * k;
         float screenW = 200.0f * k;
         float screenH = 108.0f * k;
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
         quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(BODY)), matrices.peek(),
                 left, top, bodyW, bodyH, 0.0f,
                 12.0f / 256.0f, 60.0f / 256.0f, 244.0f / 256.0f, 196.0f / 256.0f, FULL_BRIGHT, -1);
@@ -148,7 +139,6 @@ public final class HeldTrainMap {
         double px = MathHelper.lerp(partialTick, client.player.prevX, client.player.getX());
         double pz = MathHelper.lerp(partialTick, client.player.prevZ, client.player.getZ());
         double viewOriginX = px - visibleW / 2.0;
-        int originX = (int) Math.floor(viewOriginX);
         int centerZ = (int) Math.round((box.minZ + box.maxZ) / 2.0);
         int originZ = centerZ - visibleH / 2;
 
@@ -156,15 +146,15 @@ public final class HeldTrainMap {
         float sy = top + screenInsetY;
         float sw = screenW;
         float sh = screenH;
-        colorQuad(consumers, matrix, sx, sy, sw, sh, -0.399f, 0xFF000000);
+        colorQuad(consumers, matrices.peek(), sx, sy, sw, sh, -0.01f, 0xFF000000);
 
-        Identifier terrainId = TrainMapTextures.terrainTexture(client, box, originX, originZ, visibleW, visibleH);
+        Identifier terrainId = TrainMapTextures.terrainTexture(client, box, viewOriginX, originZ, visibleW, visibleH);
         if (terrainId != null) {
             int texW = (visibleW + 160) * TrainMapTextures.TERRAIN_TILE;
             float u0 = TrainMapTextures.terrainU0Px() / texW;
             float u1 = u0 + (float) visibleW / (visibleW + 160);
             quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(terrainId)), matrices.peek(),
-                    sx, sy, sw, sh, -0.400f, u0, 0.0f, u1, 1.0f, FULL_BRIGHT, -1);
+                    sx, sy, sw, sh, -0.02f, u0, 8.0f / (visibleH + 16), u1, (8.0f + visibleH) / (visibleH + 16), FULL_BRIGHT, -1);
         }
 
         Identifier trainId = TrainMapTextures.trainTexture(client, box);
@@ -187,15 +177,15 @@ public final class HeldTrainMap {
                 float u1 = u0 + (x1c - x0c) / tw;
                 float v1 = v0 + (y1c - y0c) / th;
                 quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(trainId)), matrices.peek(),
-                        x0c, y0c, x1c - x0c, y1c - y0c, -0.401f, u0, v0, u1, v1, FULL_BRIGHT, -1);
+                        x0c, y0c, x1c - x0c, y1c - y0c, -0.03f, u0, v0, u1, v1, FULL_BRIGHT, -1);
             }
         }
 
-        drawDots(consumers, matrix, sx, sy, sw, sh, k, viewOriginX, originZ, visibleW, visibleH, partialTick, px, pz);
+        drawDots(consumers, matrices.peek(), sx, sy, sw, sh, k, viewOriginX, originZ, visibleW, visibleH, partialTick, px, pz);
         drawHud(matrices, consumers, sx, sy, sw, sh, k);
     }
 
-    private static void drawDots(VertexConsumerProvider consumers, Matrix4f matrix,
+    private static void drawDots(VertexConsumerProvider consumers, MatrixStack.Entry entry,
                                  float sx, float sy, float sw, float sh, float k,
                                  double originX, double originZ, int visibleW, int visibleH,
                                  float partialTick, double selfPx, double selfPz) {
@@ -222,28 +212,27 @@ public final class HeldTrainMap {
             if (dx < sx || dx > sx + sw || dy < sy || dy > sy + sh) {
                 continue;
             }
-            colorQuad(consumers, matrix, dx - dot * 0.75f, dy - dot * 0.75f, dot * 1.5f, dot * 1.5f,
-                    -0.4015f, 0xFF141414);
-            colorQuad(consumers, matrix, dx - dot / 2.0f, dy - dot / 2.0f, dot, dot,
-                    -0.402f, dotData.self() ? 0xFF55FFFF : 0xFFFFFFFF);
+            colorQuad(consumers, entry, dx - dot * 0.75f, dy - dot * 0.75f, dot * 1.5f, dot * 1.5f,
+                    -0.04f, 0xFF141414);
+            colorQuad(consumers, entry, dx - dot / 2.0f, dy - dot / 2.0f, dot, dot,
+                    -0.045f, dotData.self() ? 0xFF55FFFF : 0xFFFFFFFF);
         }
     }
 
     private static void drawHud(MatrixStack matrices, VertexConsumerProvider consumers,
                                 float sx, float sy, float sw, float sh, float k) {
         MinecraftClient client = MinecraftClient.getInstance();
-        Matrix4f matrix = matrices.peek().getPositionMatrix();
         float compassSize = 30.0f * k;
         float discCx = sx + sw - compassSize - 3.0f + compassSize / 2.0f;
         float discCy = sy + 3.0f + compassSize / 2.0f;
         float discR = compassSize / 2.0f + 3.0f;
         for (float dy = -discR; dy <= discR; dy += 2.0f) {
             float half = (float) Math.sqrt(Math.max(0.0f, discR * discR - dy * dy));
-            colorQuad(consumers, matrix, discCx - half, discCy + dy, half * 2.0f, 2.0f, -0.4025f, 0x99101216);
+            colorQuad(consumers, matrices.peek(), discCx - half, discCy + dy, half * 2.0f, 2.0f, -0.05f, 0x99101216);
         }
         quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(COMPASS)), matrices.peek(),
                 sx + sw - compassSize - 3.0f, sy + 3.0f, compassSize, compassSize,
-                -0.403f, 0.0f, 0.0f, 1.0f, 1.0f, FULL_BRIGHT, -1);
+                -0.06f, 0.0f, 0.0f, 1.0f, 1.0f, FULL_BRIGHT, -1);
 
         TextRenderer font = client.textRenderer;
         String biome = "plains";
@@ -260,9 +249,9 @@ public final class HeldTrainMap {
         String line3 = Text.translatable("screen.harpy_train_enhanced.train_map.info_biome", biome)
                 .getString().toUpperCase();
         int infoW = Math.max(font.getWidth(line1), Math.max(font.getWidth(line2), font.getWidth(line3)));
-        colorQuad(consumers, matrix, sx + 1.0f, sy + 1.0f, infoW * 0.5f + 5.0f, 3 * 10.0f * 0.5f + 4.0f, -0.4025f, 0xAA000000);
+        colorQuad(consumers, matrices.peek(), sx + 1.0f, sy + 1.0f, infoW * 0.5f + 5.0f, 3 * 10.0f * 0.5f + 4.0f, -0.05f, 0xAA000000);
         matrices.push();
-        matrices.translate(sx + 3.0f, sy + 3.0f, -0.41f);
+        matrices.translate(sx + 3.0f, sy + 3.0f, -0.07f);
         matrices.scale(0.5f, 0.5f, 0.5f);
         Matrix4f textMatrix = matrices.peek().getPositionMatrix();
         font.draw(Text.literal(line1), 0.0f, 0.0f, 0xFFFFFFFF, true,
@@ -291,18 +280,26 @@ public final class HeldTrainMap {
     private static void quad(VertexConsumer buffer, MatrixStack.Entry entry, float x, float y, float w, float h,
                              float z, float u0, float v0, float u1, float v1, int light, int color) {
         Matrix4f matrix = entry.getPositionMatrix();
-        buffer.vertex(matrix, x, y + h, z).color(color).texture(u0, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, 1.0f);
-        buffer.vertex(matrix, x + w, y + h, z).color(color).texture(u1, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, 1.0f);
-        buffer.vertex(matrix, x + w, y, z).color(color).texture(u1, v0).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, 1.0f);
-        buffer.vertex(matrix, x, y, z).color(color).texture(u0, v0).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, 1.0f);
+        buffer.vertex(matrix, x, y + h, z).color(color).texture(u0, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, -1.0f);
+        buffer.vertex(matrix, x + w, y + h, z).color(color).texture(u1, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, -1.0f);
+        buffer.vertex(matrix, x + w, y, z).color(color).texture(u1, v0).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, -1.0f);
+        buffer.vertex(matrix, x, y, z).color(color).texture(u0, v0).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, 0.0f, 0.0f, -1.0f);
     }
 
-    private static void colorQuad(VertexConsumerProvider consumers, Matrix4f matrix,
+    private static Identifier whiteTexture() {
+        if (whiteTex == null) {
+            NativeImage image = new NativeImage(1, 1, false);
+            image.setColor(0, 0, 0xFFFFFFFF);
+            NativeImageBackedTexture texture = new NativeImageBackedTexture(image);
+            whiteTex = MinecraftClient.getInstance().getTextureManager()
+                    .registerDynamicTexture("harpy_train_enhanced/white_pixel", texture);
+        }
+        return whiteTex;
+    }
+
+    private static void colorQuad(VertexConsumerProvider consumers, MatrixStack.Entry entry,
                                   float x, float y, float w, float h, float z, int color) {
-        VertexConsumer buffer = consumers.getBuffer(RenderLayer.getTextBackground());
-        buffer.vertex(matrix, x, y + h, z).color(color).texture(0.0f, 0.0f).light(FULL_BRIGHT);
-        buffer.vertex(matrix, x + w, y + h, z).color(color).texture(0.0f, 0.0f).light(FULL_BRIGHT);
-        buffer.vertex(matrix, x + w, y, z).color(color).texture(0.0f, 0.0f).light(FULL_BRIGHT);
-        buffer.vertex(matrix, x, y, z).color(color).texture(0.0f, 0.0f).light(FULL_BRIGHT);
+        quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(whiteTexture())), entry,
+                x, y, w, h, z, 0.0f, 0.0f, 1.0f, 1.0f, FULL_BRIGHT, color);
     }
 }

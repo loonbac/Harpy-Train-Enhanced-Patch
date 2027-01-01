@@ -112,7 +112,7 @@ public final class TrainMapTextures {
         return new Column(state, below, fluid.isEmpty() ? null : fluid, chosenY);
     }
 
-    public static Identifier terrainTexture(MinecraftClient client, Box box, int originX, int originZ, int visibleW, int visibleH) {
+    public static Identifier terrainTexture(MinecraftClient client, Box box, double originX, int originZ, int visibleW, int visibleH) {
         double scrollTotal = System.currentTimeMillis() / 1000.0 * SCROLL_SPEED;
         if (Double.isNaN(scrollBaseTotal)) {
             scrollBaseTotal = scrollTotal;
