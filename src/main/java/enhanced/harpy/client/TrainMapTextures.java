@@ -1,6 +1,7 @@
 package enhanced.harpy.client;
 
 import dev.doctor4t.wathe.cca.MapVariablesWorldComponent;
+import dev.doctor4t.wathe.cca.TrainWorldComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -37,14 +38,15 @@ import net.minecraft.world.chunk.Chunk;
 public final class TrainMapTextures {
     public static final int TERRAIN_TILE = 8;
     private static final int SCROLL_RESERVE = 160;
-    private static final double SCROLL_SPEED = 6.0;
     private static final int FALLBACK = 0x3A3A3A;
 
     private static String terrainKey;
     private static NativeImageBackedTexture terrainTexture;
     private static Identifier terrainTextureId;
     private static float terrainU0Px;
-    private static double scrollBaseTotal = Double.NaN;
+    // Client scenery wrap from SceneryWorldRendererMixin:
+    // LOOP_SPAN = 3 * (32 * 16) blocks, offset grows by speed/73.8 per tick.
+    private static final int SCENERY_LOOP = 1536;
 
     private static String trainKey;
     private static NativeImageBackedTexture trainTexture;
@@ -147,10 +149,15 @@ public final class TrainMapTextures {
 
     public static Identifier terrainTexture(MinecraftClient client, Box box, double originX, int originZ, int visibleW, int visibleH) {
         Box trainBox = trainBounds(client, box);
-        double scrollTotal = System.currentTimeMillis() / 1000.0 * SCROLL_SPEED;
-        if (Double.isNaN(scrollBaseTotal)) {
-            scrollBaseTotal = scrollTotal;
+        TrainWorldComponent train = null;
+        try {
+            train = TrainWorldComponent.KEY.get(client.world);
+        } catch (RuntimeException ignored) {
+            train = null;
         }
+        double scrollOffset = (train != null && train.getSpeed() > 0)
+                ? train.getTime() / 73.8 * train.getSpeed()
+                : 0.0;
         int loopMinX = (int) Math.floor(box.minX);
         int loopSpan = 128;
         if (client.player != null) {
@@ -167,7 +174,7 @@ public final class TrainMapTextures {
             loopMinX = minCx << 4;
             loopSpan = Math.max(16, (maxCx - minCx + 1) << 4);
         }
-        double anchorF = originX - (scrollTotal - scrollBaseTotal);
+        double anchorF = originX - scrollOffset;
         long anchor = (long) Math.floor(anchorF);
         int genOriginX = (int) (Math.floorDiv(anchor, 64) * 64 - 64);
         terrainU0Px = (float) ((anchorF - genOriginX) * TERRAIN_TILE);
@@ -194,9 +201,15 @@ public final class TrainMapTextures {
                     boolean insideTrain = worldX >= trainBox.minX && worldX < trainBox.maxX
                             && worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
                     boolean onTrackStrip = worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
-                    int sampleX = onTrackStrip
-                            ? railBaseX + Math.floorMod(worldX, 4)
-                            : loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
+                    int sampleX;
+                    if (onTrackStrip) {
+                        sampleX = railBaseX + Math.floorMod(worldX, 4);
+                    } else {
+                        int wrappedX = loopMinX + Math.floorMod(worldX - loopMinX, SCENERY_LOOP);
+                        sampleX = client.world.getChunkManager().isChunkLoaded(wrappedX >> 4, worldZ >> 4)
+                                ? wrappedX
+                                : loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
+                    }
                     columns[idx] = insideTrain ? null : sampleColumn(client, mutable, box, sampleX, worldZ, false);
                     heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
                     if (columns[idx] != null && heights[idx] > client.world.getBottomY()) {
