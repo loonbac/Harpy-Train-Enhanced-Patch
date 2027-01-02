@@ -118,6 +118,22 @@ public final class TrainMapTextures {
         if (Double.isNaN(scrollBaseTotal)) {
             scrollBaseTotal = scrollTotal;
         }
+        int loopMinX = (int) Math.floor(box.minX);
+        int loopSpan = 128;
+        if (client.player != null) {
+            int playerChunkX = client.player.getBlockX() >> 4;
+            int loopMaxX = loopMinX + loopSpan;
+            while (loopSpan >= 32 && !client.world.getChunkManager().isChunkLoaded(loopMinX >> 4, (int) Math.floor(box.minZ) >> 4)) {
+                loopMinX -= 16;
+            }
+            while (loopSpan >= 32 && !client.world.getChunkManager().isChunkLoaded((loopMaxX - 1) >> 4, (int) Math.floor(box.minZ) >> 4)) {
+                loopMaxX += 16;
+            }
+            loopSpan = Math.max(32, loopMaxX - loopMinX);
+            if (!client.world.getChunkManager().isChunkLoaded(playerChunkX, client.player.getBlockZ() >> 4)) {
+                loopMinX = client.player.getBlockX() - loopSpan / 2;
+            }
+        }
         double anchorF = originX - (scrollTotal - scrollBaseTotal);
         long anchor = (long) Math.floor(anchorF);
         int genOriginX = (int) (Math.floorDiv(anchor, 64) * 64 - 64);
@@ -143,7 +159,8 @@ public final class TrainMapTextures {
                     int idx = z * genW + x;
                     boolean insideTrain = worldX >= trainBox.minX && worldX < trainBox.maxX
                             && worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
-                    columns[idx] = insideTrain ? null : sampleColumn(client, mutable, box, worldX, worldZ, false);
+                    int sampleX = loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
+                    columns[idx] = insideTrain ? null : sampleColumn(client, mutable, box, sampleX, worldZ, false);
                     heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
                     if (columns[idx] != null && heights[idx] > client.world.getBottomY()) {
                         minY = Math.min(minY, heights[idx]);
@@ -496,8 +513,9 @@ public final class TrainMapTextures {
                 if (pasted.minX >= playArea.minX - 0.5 && pasted.maxX <= playArea.maxX + 0.5
                         && pasted.minZ >= playArea.minZ - 0.5 && pasted.maxZ <= playArea.maxZ + 0.5
                         && pasted.maxZ - pasted.minZ <= playArea.maxZ - playArea.minZ) {
-                    return new Box(playArea.minX, playArea.minY, pasted.minZ,
+                    Box trimmed = new Box(playArea.minX, playArea.minY, pasted.minZ,
                             playArea.maxX, playArea.maxY, pasted.maxZ);
+                    return trimTrainEdges(client, playArea, trimmed);
                 }
             }
         } catch (RuntimeException ignored) {
@@ -540,9 +558,52 @@ public final class TrainMapTextures {
             result = new Box(playArea.minX, playArea.minY, centerZ - 5.0,
                     playArea.maxX, playArea.maxY, centerZ + 5.0);
         }
+        result = trimTrainEdges(client, playArea, result);
         cachedTrainBounds = result;
         cachedTrainBoundsKey = key;
         return result;
+    }
+
+    private static Box trimTrainEdges(MinecraftClient client, Box playArea, Box bounds) {
+        int minZ = (int) Math.floor(bounds.minZ);
+        int maxZ = (int) Math.ceil(bounds.maxZ) - 1;
+        int minX = (int) Math.floor(playArea.minX);
+        int maxX = (int) Math.ceil(playArea.maxX) - 1;
+        if (maxZ - minZ < 4 || maxX <= minX) {
+            return bounds;
+        }
+        int[] sampleXs = new int[5];
+        for (int i = 0; i < 5; i++) {
+            sampleXs[i] = minX + (maxX - minX) * i / 4;
+        }
+        if (client.player != null) {
+            sampleXs[2] = client.player.getBlockX();
+        }
+        int globalMaxRoof = Integer.MIN_VALUE;
+        int[] rowMax = new int[maxZ - minZ + 1];
+        java.util.Arrays.fill(rowMax, Integer.MIN_VALUE);
+        for (int z = minZ; z <= maxZ; z++) {
+            for (int sx : sampleXs) {
+                if (!client.world.getChunkManager().isChunkLoaded(sx >> 4, z >> 4)) {
+                    continue;
+                }
+                Chunk chunk = client.world.getChunk(sx >> 4, z >> 4);
+                int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(sx & 15, z & 15);
+                rowMax[z - minZ] = Math.max(rowMax[z - minZ], topY);
+                globalMaxRoof = Math.max(globalMaxRoof, topY);
+            }
+        }
+        if (globalMaxRoof == Integer.MIN_VALUE) {
+            return bounds;
+        }
+        int threshold = globalMaxRoof - 2;
+        while (maxZ - minZ >= 4 && rowMax[minZ - minZ] < threshold) {
+            minZ++;
+        }
+        while (maxZ - minZ >= 4 && rowMax[maxZ - minZ] < threshold) {
+            maxZ--;
+        }
+        return new Box(bounds.minX, bounds.minY, minZ, bounds.maxX, bounds.maxY, maxZ + 1.0);
     }
 
     public static Box playArea(MinecraftClient client) {
