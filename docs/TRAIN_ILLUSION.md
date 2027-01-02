@@ -121,3 +121,49 @@ Solo documentado, sin implementar:
    `HeldTrainMap.drawTablet()` debería anclarse a la nueva caja recortada en vez de
    a `box.minX/minZ` completo; y el hueco `insideTrain` del terreno pasaría a la
    misma caja para que tren y terreno no se solapen ni dejen huecos.
+
+## 5. Cómo se desplaza el escenario exterior en 3D en el cliente (fórmula exacta)
+
+Investigación posterior sobre el renderizador de cliente de wathe 1.4.1
+(`libs/wathe-1.4.1-1.21.1.jar`, clases extraídas y leídas con `javap -c`; el jar de
+harpy-express aporta los puentes `WatheClientMixin`/`WheelTrainTimeMixin`). La
+ilusión del tren en movimiento **sí desplaza el escenario**, pero en tiempo de
+renderizado, por sección de chunk, sin mover ni un solo bloque del mundo:
+
+- `TrainWorldComponent` (CCA, wathe): `speed:int` (lo fija el mapa/comando
+  `SetVisualCommand`) y `time:int`. En `clientTick()`/`serverTick()` llama a
+  `tickTime()`: si `speed > 0`, `time++` (1 por tick de cliente); si `speed == 0`,
+  `time = 0`. Es el mismo contador que usan las ruedas
+  (`WheelBlockEntityRenderer`: ángulo = `(time + partialTick) * speed * 0.9`).
+- `WatheClient.getTrainSpeed()` = `(float) trainComponent.getSpeed()`;
+  `isTrainMoving()` = `trainComponent != null && getSpeed() > 0`.
+- `SceneryWorldRendererMixin.wathe$renderScenery` (mixin cliente sobre
+  `WorldRenderer.render`): si `!isTrainMoving()` no hace nada. Para cada sección
+  de chunk (`class_846$class_851`) con origen `secPos`, sea
+  `relX = secPos.getX()/16 - cameraChunkX` (en secciones):
+  - `relX <= -8`: desplaza la sección `512+116` bloques en Y y `240` en Z
+    (sinusoide hacia el jugador: primero hacia arriba, luego hacia abajo).
+  - `relX >= 8`: desplaza `512-116` en Y y `-240` en Z.
+  - `|relX| < 8`: sin desplazamiento salvo que la sección esté sobre la vía
+    (`secPos.getZ() >= 4`, vía construida): entonces aplica el wrap en X.
+  - El wrap en X (la parte que nos importa): con
+    `t = trainComponent.getTime() + tickDelta(1)` y `speed = getTrainSpeed()`,
+    `shiftX = wrap(centered)`, donde
+    `centered = (xPart - 512) + (t / 73.8f) * speed` y
+    `shiftX = centered - (centered % 1536) - 768` en el lado izquierdo
+    (espejado con `+512` en el derecho). Es decir: **offset = ((t/73.8)*speed)
+    envuelto módulo 1536 y recentrado en 768**, constante por sección: el
+    scenery salta de un extremo al otro sin que el jugador lo note.
+  - Solo dibuja la sección desplazada si `|shiftX| < 160` (u 320 en
+    `TimeOfDay.SUNDOWN`); si no, la descarta.
+- `DefaultChunkRendererMixin.wathe$offsetScenery` (compat Sodium): misma
+  fórmula y mismas constantes (16, 15, 116, 32×16=512, 3×512=1536, 73.8f),
+  aplicada reescribiendo la matriz de la sección antes del `MultiDraw`.
+- `WorldRendererMixin`: oculta el cielo en movimiento, fuerza frustum siempre
+  visible para el scenery y niebla de ventisca; no desplaza bloques.
+
+Clave para el minimapa: el escenario que ve el jugador es el mundo real
+desplazado en render por `offsetX(t, speed)` con wrap de 1536 bloques. Nuestro
+scroll anterior (`System.currentTimeMillis() * 6.0`) es inventado y por eso el
+bosque nevado con arco de caramelo que pasa en 3D no coincide con lo que muestra
+la tablet: el puente de ladrillo aparece cuando no toca.
