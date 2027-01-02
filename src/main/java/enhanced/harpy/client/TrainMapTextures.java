@@ -113,6 +113,7 @@ public final class TrainMapTextures {
     }
 
     public static Identifier terrainTexture(MinecraftClient client, Box box, double originX, int originZ, int visibleW, int visibleH) {
+        Box trainBox = trainBounds(client, box);
         double scrollTotal = System.currentTimeMillis() / 1000.0 * SCROLL_SPEED;
         if (Double.isNaN(scrollBaseTotal)) {
             scrollBaseTotal = scrollTotal;
@@ -140,8 +141,8 @@ public final class TrainMapTextures {
                 for (int x = 0; x < genW; x++) {
                     int worldX = genOriginX + x;
                     int idx = z * genW + x;
-                    boolean insideTrain = worldX >= box.minX + 1 && worldX < box.maxX - 1
-                            && worldZ >= box.minZ + 1 && worldZ < box.maxZ - 1;
+                    boolean insideTrain = worldX >= trainBox.minX && worldX < trainBox.maxX
+                            && worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
                     columns[idx] = insideTrain ? null : sampleColumn(client, mutable, box, worldX, worldZ, false);
                     heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
                     if (columns[idx] != null && heights[idx] > client.world.getBottomY()) {
@@ -179,10 +180,11 @@ public final class TrainMapTextures {
         }
     }
     public static Identifier trainTexture(MinecraftClient client, Box box) {
-        int originX = (int) Math.floor(box.minX);
-        int originZ = (int) Math.floor(box.minZ);
-        int stripW = (int) Math.ceil(box.maxX) - originX;
-        int stripH = (int) Math.ceil(box.maxZ) - originZ;
+        Box trainBox = trainBounds(client, box);
+        int originX = (int) Math.floor(trainBox.minX);
+        int originZ = (int) Math.floor(trainBox.minZ);
+        int stripW = (int) Math.ceil(trainBox.maxX) - originX;
+        int stripH = (int) Math.ceil(trainBox.maxZ) - originZ;
         int tile = stripW * 16 > 8192 || stripH * 16 > 8192 ? 8 : 16;
         trainTile = tile;
         java.util.List<ItemEntity> droppedItems = new java.util.ArrayList<>();
@@ -469,6 +471,83 @@ public final class TrainMapTextures {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static volatile Box cachedTrainBounds;
+    private static volatile String cachedTrainBoundsKey;
+
+    /**
+     * Tight box of the real train cars inside playArea. Preferred source:
+     * the world reset template area (resetTemplateArea + resetPasteOffset)
+     * when it lands inside playArea; otherwise a bounded scan around the
+     * playArea center for elevated car-roof columns, at most +-6 blocks
+     * from the train axis. Everything outside this box belongs to the
+     * scrolling terrain layer instead of the static train layer.
+     */
+    public static Box trainBounds(MinecraftClient client, Box playArea) {
+        try {
+            var vars = MapVariablesWorldComponent.KEY.get(client.world);
+            Box template = vars.getResetTemplateArea();
+            net.minecraft.util.math.Vec3i paste = vars.getResetPasteOffset();
+            if (template != null && paste != null) {
+                Box pasted = new Box(template.minX + paste.getX(), template.minY + paste.getY(),
+                        template.minZ + paste.getZ(), template.maxX + paste.getX(),
+                        template.maxY + paste.getY(), template.maxZ + paste.getZ());
+                if (pasted.minX >= playArea.minX - 0.5 && pasted.maxX <= playArea.maxX + 0.5
+                        && pasted.minZ >= playArea.minZ - 0.5 && pasted.maxZ <= playArea.maxZ + 0.5
+                        && pasted.maxZ - pasted.minZ <= playArea.maxZ - playArea.minZ) {
+                    return new Box(playArea.minX, playArea.minY, pasted.minZ,
+                            playArea.maxX, playArea.maxY, pasted.maxZ);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // fall through to the scan
+        }
+        String key = playArea.minX + ":" + playArea.minZ + ":" + playArea.maxX + ":" + playArea.maxZ
+                + ":" + client.world.getRegistryKey().getValue();
+        Box cached = cachedTrainBounds;
+        if (key.equals(cachedTrainBoundsKey) && cached != null) {
+            return cached;
+        }
+        double centerZ = (playArea.minZ + playArea.maxZ) / 2.0;
+        int centerXi = (int) Math.floor((playArea.minX + playArea.maxX) / 2.0);
+        int centerZi = (int) Math.floor(centerZ);
+        int scanMinZ = Math.max((int) Math.floor(playArea.minZ), centerZi - 6);
+        int scanMaxZ = Math.min((int) Math.ceil(playArea.maxZ) - 1, centerZi + 6);
+        double minTrainRoofY = Double.POSITIVE_INFINITY;
+        int[] roofHeights = new int[scanMaxZ - scanMinZ + 1];
+        java.util.Arrays.fill(roofHeights, Integer.MIN_VALUE);
+        for (int z = scanMinZ; z <= scanMaxZ; z++) {
+            Chunk chunk = client.world.getChunk(centerXi >> 4, z >> 4);
+            int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(centerXi & 15, z & 15);
+            roofHeights[z - scanMinZ] = topY;
+            if (topY > minTrainRoofY) {
+                // placeholder, refined below
+            }
+        }
+        int maxRoof = Integer.MIN_VALUE;
+        for (int h : roofHeights) {
+            maxRoof = Math.max(maxRoof, h);
+        }
+        int foundMinZ = scanMaxZ + 1;
+        int foundMaxZ = scanMinZ - 1;
+        for (int z = scanMinZ; z <= scanMaxZ; z++) {
+            if (roofHeights[z - scanMinZ] >= maxRoof - 2) {
+                foundMinZ = Math.min(foundMinZ, z);
+                foundMaxZ = Math.max(foundMaxZ, z);
+            }
+        }
+        Box result;
+        if (foundMaxZ >= foundMinZ) {
+            result = new Box(playArea.minX, playArea.minY, Math.max(playArea.minZ, foundMinZ),
+                    playArea.maxX, playArea.maxY, Math.min(playArea.maxZ, foundMaxZ + 1.0));
+        } else {
+            result = new Box(playArea.minX, playArea.minY, centerZ - 5.0,
+                    playArea.maxX, playArea.maxY, centerZ + 5.0);
+        }
+        cachedTrainBounds = result;
+        cachedTrainBoundsKey = key;
+        return result;
     }
 
     public static Box playArea(MinecraftClient client) {
