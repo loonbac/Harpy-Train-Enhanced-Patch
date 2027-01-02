@@ -74,6 +74,10 @@ public final class HeldTrainMap {
         return game != null && game.isRole(player, LocalizadorRole.LOCALIZADOR);
     }
 
+    public static boolean isConsulting() {
+        return animProgress > 0.5f;
+    }
+
     public static void render(MatrixStack matrices, VertexConsumerProvider consumers, int light,
                               float equipProgress, float swingProgress, float partialTick,
                               ArmRenderer arm) {
@@ -88,6 +92,9 @@ public final class HeldTrainMap {
         float target = consult ? 1.0f : 0.0f;
         float step = dt * 2.2f;
         animProgress += Math.max(-step, Math.min(step, target - animProgress));
+        if (!active(playerRef, Hand.MAIN_HAND, playerRef.getMainHandStack())) {
+            animProgress = 0.0f;
+        }
         float a = animProgress;
         float swingAmt = 1.0f - a;
         int slot = playerRef != null ? playerRef.getInventory().selectedSlot : -1;
@@ -108,7 +115,7 @@ public final class HeldTrainMap {
         float bobZ = -0.4f * (float) Math.sin((double) Math.sqrt(swingProgress) * Math.PI);
         matrices.translate(0.0f, -bob / 2.0f * swingAmt, bobZ * swingAmt);
         float ty = -0.14f + 0.10f * a + effEquip * -1.2f;
-        float tz = -0.72f + 0.12f * a;
+        float tz = -0.72f + 0.08f * a;
         matrices.translate(0.0f, ty, tz);
         float g = (float) Math.sqrt(swingProgress);
         float h = (float) Math.sin((double) g * Math.PI);
@@ -123,7 +130,7 @@ public final class HeldTrainMap {
         matrices.scale(0.5f, 0.5f, 0.5f);
         matrices.translate(-0.5f, -0.5f, 0.0f);
         matrices.scale(0.0078125f, 0.0078125f, 0.0078125f);
-        drawTablet(matrices, consumers, light, partialTick, 0.68f + 0.24f * a);
+        drawTablet(matrices, consumers, light, partialTick, 0.68f + 0.18f * a);
         matrices.pop();
     }
 
@@ -202,7 +209,7 @@ public final class HeldTrainMap {
                                  double originX, double originZ, int visibleW, int visibleH,
                                  float partialTick, double selfPx, double selfPz) {
         MinecraftClient client = MinecraftClient.getInstance();
-        float dot = 5.0f * k;
+        float dot = 3.2f * k;
         for (TrainMapPositionsPayload.Dot dotData : TrainMapClientState.getInterpolated()) {
             double wx;
             double wz;
@@ -235,15 +242,18 @@ public final class HeldTrainMap {
                                 float sx, float sy, float sw, float sh, float k) {
         MinecraftClient client = MinecraftClient.getInstance();
         float compassSize = 30.0f * k;
-        float discCx = sx + sw - compassSize - 3.0f + compassSize / 2.0f;
-        float discCy = sy + 3.0f + compassSize / 2.0f;
-        float discR = compassSize / 2.0f + 3.0f;
+        float margin = 5.0f * k;
+        float cx = sx + sw - compassSize - margin;
+        float cy = sy + margin;
+        float discCx = cx + compassSize / 2.0f;
+        float discCy = cy + compassSize / 2.0f;
+        float discR = compassSize / 2.0f + 2.0f * k;
         for (float dy = -discR; dy <= discR; dy += 0.5f) {
             float half = (float) Math.sqrt(Math.max(0.0f, discR * discR - dy * dy));
             colorQuad(consumers, matrices.peek(), discCx - half, discCy + dy, half * 2.0f, 0.55f, -0.05f, 0x99101216);
         }
         quad(consumers.getBuffer(RenderLayer.getEntityTranslucent(COMPASS)), matrices.peek(),
-                sx + sw - compassSize - 3.0f, sy + 3.0f, compassSize, compassSize,
+                cx, cy, compassSize, compassSize,
                 -0.06f, 0.0f, 0.0f, 1.0f, 1.0f, FULL_BRIGHT, -1);
 
         TextRenderer font = client.textRenderer;
@@ -262,16 +272,16 @@ public final class HeldTrainMap {
                 .getString().toUpperCase();
         int infoW = Math.max(font.getWidth(line1), Math.max(font.getWidth(line2), font.getWidth(line3)));
         float ts = Math.max(0.38f, 0.50f * k);
-        colorQuad(consumers, matrices.peek(), sx + 2.0f, sy + 2.0f, infoW * ts + 4.0f * k, 3 * 10.0f * ts + 4.0f * k, -0.05f, 0xAA000000);
+        colorQuad(consumers, matrices.peek(), sx + 2.0f, sy + 2.0f, infoW * ts + 4.0f * k, 3 * 10.0f * ts + 4.0f * k, -0.05f, 0xCC0A0C10);
         matrices.push();
         matrices.translate(sx + 2.0f + 2.0f * k, sy + 2.0f + 2.0f * k, -0.07f);
         matrices.scale(ts, ts, ts);
         Matrix4f textMatrix = matrices.peek().getPositionMatrix();
-        font.draw(Text.literal(line1), 0.0f, 0.0f, 0xFFFFFFFF, true,
+        font.draw(Text.literal(line1), 0.0f, 0.0f, 0xFFFFFFFF, false,
                 textMatrix, consumers, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, FULL_BRIGHT);
-        font.draw(Text.literal(line2), 0.0f, 10.0f, 0xFFBBBBBB, true,
+        font.draw(Text.literal(line2), 0.0f, 10.0f, 0xFFBBBBBB, false,
                 textMatrix, consumers, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, FULL_BRIGHT);
-        font.draw(Text.literal(line3), 0.0f, 20.0f, 0xFFBBBBBB, true,
+        font.draw(Text.literal(line3), 0.0f, 20.0f, 0xFFBBBBBB, false,
                 textMatrix, consumers, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, FULL_BRIGHT);
         matrices.pop();
     }
