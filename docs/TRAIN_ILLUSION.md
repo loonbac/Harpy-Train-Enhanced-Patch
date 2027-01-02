@@ -167,3 +167,10 @@ desplazado en render por `offsetX(t, speed)` con wrap de 1536 bloques. Nuestro
 scroll anterior (`System.currentTimeMillis() * 6.0`) es inventado y por eso el
 bosque nevado con arco de caramelo que pasa en 3D no coincide con lo que muestra
 la tablet: el puente de ladrillo aparece cuando no toca.
+
+Nota de implementación (PR #52): el minimapa reproduce el offset con
+`(time + partialTick) / 73.8 * speed` pero envuelve el fondo solo módulo
+`loopSpan` (la ventana de chunks cargados), no módulo 1536: mezclar dos
+módulos distintos cortaba el desplazamiento al cruzar el borde de carga. El
+wrap de 1536 del cliente 3D sigue siendo el comportamiento real del scenery;
+en la tablet manda no salir nunca de los chunks cargados.

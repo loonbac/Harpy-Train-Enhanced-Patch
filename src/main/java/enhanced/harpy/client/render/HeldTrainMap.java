@@ -169,7 +169,7 @@ public final class HeldTrainMap {
         float sh = screenH;
         colorQuad(consumers, matrices.peek(), sx, sy, sw, sh, -0.01f, 0xFF000000);
 
-        Identifier terrainId = TrainMapTextures.terrainTexture(client, box, viewOriginX, originZ, visibleW, visibleH);
+        Identifier terrainId = TrainMapTextures.terrainTexture(client, box, viewOriginX, originZ, visibleW, visibleH, partialTick);
         if (terrainId != null) {
             int texW = (visibleW + 160) * TrainMapTextures.TERRAIN_TILE;
             float u0 = TrainMapTextures.terrainU0Px() / texW;
