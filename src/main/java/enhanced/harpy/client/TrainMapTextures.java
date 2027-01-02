@@ -514,16 +514,11 @@ public final class TrainMapTextures {
         int centerZi = (int) Math.floor(centerZ);
         int scanMinZ = Math.max((int) Math.floor(playArea.minZ), centerZi - 6);
         int scanMaxZ = Math.min((int) Math.ceil(playArea.maxZ) - 1, centerZi + 6);
-        double minTrainRoofY = Double.POSITIVE_INFINITY;
         int[] roofHeights = new int[scanMaxZ - scanMinZ + 1];
         java.util.Arrays.fill(roofHeights, Integer.MIN_VALUE);
         for (int z = scanMinZ; z <= scanMaxZ; z++) {
             Chunk chunk = client.world.getChunk(centerXi >> 4, z >> 4);
-            int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(centerXi & 15, z & 15);
-            roofHeights[z - scanMinZ] = topY;
-            if (topY > minTrainRoofY) {
-                // placeholder, refined below
-            }
+            roofHeights[z - scanMinZ] = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(centerXi & 15, z & 15);
         }
         int maxRoof = Integer.MIN_VALUE;
         for (int h : roofHeights) {
