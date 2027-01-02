@@ -411,7 +411,8 @@ public final class TrainMapTextures {
                     waterStillImage = NativeImage.read(stream);
                 }
             }
-            sampleInto(waterStillImage, 0, 0, waterStillImage.getWidth(), waterStillImage.getHeight(), result, tile);
+            int frameH = Math.min(waterStillImage.getWidth(), waterStillImage.getHeight());
+            sampleInto(waterStillImage, 0, 0, waterStillImage.getWidth(), frameH, result, tile);
         } catch (Exception ignored) {
             // keep fallback tile
         }
@@ -427,8 +428,10 @@ public final class TrainMapTextures {
             return;
         }
         // spriteImage loads the sprite's OWN texture file, so sampling
-        // starts at its origin (0,0), not at the atlas offset.
-        sampleInto(image, 0, 0, Math.max(1, image.getWidth()), Math.max(1, image.getHeight()),
+        // starts at its origin (0,0), not at the atlas offset. Animated
+        // strips (height > width) contribute only their first frame.
+        int frameH = Math.min(image.getWidth(), image.getHeight());
+        sampleInto(image, 0, 0, Math.max(1, image.getWidth()), Math.max(1, frameH),
                 tile, tileSize);
     }
 

@@ -31,7 +31,8 @@
     "LobbyScreenAlertadorMixin",
     "LobbyScreenIngenieroMixin",
     "LobbyScreenLocalizadorMixin",
-    "HeldTrainMapMixin"
+    "HeldTrainMapMixin",
+    "TrainMapCrosshairMixin"
   ],
   "injectors": {
     "defaultRequire": 1
