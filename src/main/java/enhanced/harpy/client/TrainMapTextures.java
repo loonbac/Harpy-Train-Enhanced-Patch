@@ -90,6 +90,49 @@ public final class TrainMapTextures {
     private record Column(BlockState state, BlockState below, FluidState fluid, int y) {
     }
 
+    /**
+     * Inverse of SceneryWorldRendererMixin.wathe$renderScenery (see
+     * docs/TRAIN_ILLUSION.md section 6): given a minimap column outside
+     * the track strip, returns the source world X that the client is
+     * drawing there right now, or -1 if the inverse chunk is not loaded.
+     */
+    private static int scenerySourceX(MinecraftClient client, Box box, int worldX, int worldZ,
+                                      double scrollOffset, int shiftX) {
+        int playerX = client.player != null ? client.player.getBlockX() : (int) Math.floor((box.minX + box.maxX) / 2.0);
+        int dxSection = (worldX - playerX) / 16;
+        int sourceX;
+        int sourceZ;
+        if (dxSection <= -8) {
+            sourceX = worldX + 512 - shiftX;
+            sourceZ = worldZ - 240;
+        } else if (dxSection >= 8) {
+            sourceX = worldX - 512 - shiftX;
+            sourceZ = worldZ + 240;
+        } else {
+            sourceX = worldX - shiftX;
+            sourceZ = worldZ;
+        }
+        return client.world.getChunkManager().isChunkLoaded(sourceX >> 4, sourceZ >> 4) ? sourceX : -1;
+    }
+
+    private static boolean isReindeerReins(BlockState state) {
+        return Registries.BLOCK.getId(state.getBlock()).getPath().contains("reindeer_reins");
+    }
+
+    private static boolean isClosedCarColumn(MinecraftClient client, BlockPos.Mutable mutable,
+                                             int worldX, int worldZ, int topY) {
+        int floorY = (int) Math.floor(client.world.getBottomY());
+        for (int y = topY - 4; y > Math.max(floorY, topY - 12); y--) {
+            mutable.set(worldX, y, worldZ);
+            if (skipBlock(client.world.getBlockState(mutable))) {
+                continue;
+            }
+            mutable.set(worldX, y + 1, worldZ);
+            return skipBlock(client.world.getBlockState(mutable));
+        }
+        return false;
+    }
+
     static Column sampleColumn(MinecraftClient client, BlockPos.Mutable mutable, Box box, int worldX, int worldZ, boolean interior) {
         Chunk chunk = client.world.getChunk(worldX >> 4, worldZ >> 4);
         int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(worldX & 15, worldZ & 15);
@@ -105,7 +148,8 @@ public final class TrainMapTextures {
                 break;
             }
         }
-        if (interior && roofHeight && !reindeerTop && topY - 1 >= minInteriorY) {
+        if (interior && roofHeight && !reindeerTop && topY - 1 >= minInteriorY
+                && isClosedCarColumn(client, mutable, worldX, worldZ, topY)) {
             for (int y = topY - 4; y > minInteriorY; y--) {
                 mutable.set(worldX, y, worldZ);
                 if (skipBlock(client.world.getBlockState(mutable))) {
@@ -199,10 +243,36 @@ public final class TrainMapTextures {
                     int worldX = genOriginX + x;
                     int idx = z * genW + x;
                     boolean onTrackStrip = worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
-                    int sampleX = onTrackStrip
-                            ? railBaseX + Math.floorMod(worldX, 4)
-                            : loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
-                    columns[idx] = sampleColumn(client, mutable, box, sampleX, worldZ, false);
+                    int sampleX;
+                    int sampleZ = worldZ;
+                    if (onTrackStrip) {
+                        sampleX = railBaseX + Math.floorMod(worldX, 4);
+                    } else {
+                        int shiftX = (int) Math.floor(scrollOffset) % 1536;
+                        if (shiftX < 0) {
+                            shiftX += 1536;
+                        }
+                        shiftX -= 768;
+                        int playerX = client.player != null ? client.player.getBlockX() : (int) Math.floor((box.minX + box.maxX) / 2.0);
+                        int dxSection = (worldX - playerX) / 16;
+                        int sourceX;
+                        if (dxSection <= -8) {
+                            sourceX = worldX + 512 - shiftX;
+                            sampleZ = worldZ - 240;
+                        } else if (dxSection >= 8) {
+                            sourceX = worldX - 512 - shiftX;
+                            sampleZ = worldZ + 240;
+                        } else {
+                            sourceX = worldX - shiftX;
+                        }
+                        sampleX = client.world.getChunkManager().isChunkLoaded(sourceX >> 4, sampleZ >> 4)
+                                ? sourceX
+                                : loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
+                        if (sampleX != sourceX) {
+                            sampleZ = worldZ;
+                        }
+                    }
+                    columns[idx] = sampleColumn(client, mutable, box, sampleX, sampleZ, false);
                     heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
                     if (columns[idx] != null && heights[idx] > client.world.getBottomY()) {
                         minY = Math.min(minY, heights[idx]);
@@ -286,7 +356,18 @@ public final class TrainMapTextures {
             double range = Math.max(1.0, (double) maxY - minY);
             for (int z = 0; z < stripH; z++) {
                 for (int x = 0; x < stripW; x++) {
-                    writeColumn(client, image, box, columns[z * stripW + x], heights, z * stripW + x,
+                    int idx = z * stripW + x;
+                    Column column = columns[idx];
+                    boolean reindeer = isReindeer(column.state()) && !isReindeerReins(column.state());
+                    if (isTrackOnlyColumn(client, mutable, originX + x, originZ + z, column)) {
+                        // Transparent: the scrolling rails of terrainTexture
+                        // show through; only a reindeer silhouette is painted.
+                        if (reindeer) {
+                            paintReindeerSilhouette(image, x, z, tile);
+                        }
+                        continue;
+                    }
+                    writeColumn(client, image, box, column, heights, idx,
                             x, z, stripW, stripH, originX, originZ, tile, tileCache, fluidCache, tintPos, range);
                 }
             }
@@ -696,6 +777,42 @@ public final class TrainMapTextures {
             }
         }
         return searchEndX - 3;
+    }
+
+    private static boolean isTrackOnlyColumn(MinecraftClient client, BlockPos.Mutable mutable,
+                                              int worldX, int worldZ, Column column) {
+        if (column == null) {
+            return false;
+        }
+        BlockState top = column.state();
+        if (isReindeer(top) || isReindeerReins(top)) {
+            return true;
+        }
+        String path = Registries.BLOCK.getId(top.getBlock()).getPath();
+        return path.contains("rail") || path.contains("powered_rail") || path.contains("detector_rail")
+                || path.contains("activator_rail") || path.equals("air");
+    }
+
+    private static void paintReindeerSilhouette(NativeImage image, int colX, int colZ, int tile) {
+        int x0 = colX * tile;
+        int y0 = colZ * tile;
+        int w = tile;
+        int h = tile;
+        if (tile >= 16) {
+            x0 += tile / 4;
+            y0 += tile / 4;
+            w = tile / 2;
+            h = tile / 2;
+        }
+        for (int py = y0; py < y0 + h; py++) {
+            for (int px = x0; px < x0 + w; px++) {
+                if (px < 0 || py < 0 || px >= image.getWidth() || py >= image.getHeight()) {
+                    continue;
+                }
+                boolean edge = px == x0 || py == y0 || px == x0 + w - 1 || py == y0 + h - 1;
+                image.setColor(px, py, edge ? 0xFF2A1D12 : 0xFF8A5A33);
+            }
+        }
     }
 
     private static boolean columnHasTrainStructure(MinecraftClient client, BlockPos.Mutable mutable,
