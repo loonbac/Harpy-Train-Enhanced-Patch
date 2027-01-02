@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class TrainMapCrosshairMixin {
     // Remap is disabled because the committed resources refmap is an empty
     // stub: the intermediary name is targeted directly.
-    @Inject(method = "method_1723", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "method_1736(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void harpyEnhanced$hideCrosshairInConsult(DrawContext context,
                                                       RenderTickCounter tickCounter,
                                                       CallbackInfo ci) {
