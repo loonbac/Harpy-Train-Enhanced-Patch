@@ -90,31 +90,6 @@ public final class TrainMapTextures {
     private record Column(BlockState state, BlockState below, FluidState fluid, int y) {
     }
 
-    /**
-     * Inverse of SceneryWorldRendererMixin.wathe$renderScenery (see
-     * docs/TRAIN_ILLUSION.md section 6): given a minimap column outside
-     * the track strip, returns the source world X that the client is
-     * drawing there right now, or -1 if the inverse chunk is not loaded.
-     */
-    private static int scenerySourceX(MinecraftClient client, Box box, int worldX, int worldZ,
-                                      double scrollOffset, int shiftX) {
-        int playerX = client.player != null ? client.player.getBlockX() : (int) Math.floor((box.minX + box.maxX) / 2.0);
-        int dxSection = (worldX - playerX) / 16;
-        int sourceX;
-        int sourceZ;
-        if (dxSection <= -8) {
-            sourceX = worldX + 512 - shiftX;
-            sourceZ = worldZ - 240;
-        } else if (dxSection >= 8) {
-            sourceX = worldX - 512 - shiftX;
-            sourceZ = worldZ + 240;
-        } else {
-            sourceX = worldX - shiftX;
-            sourceZ = worldZ;
-        }
-        return client.world.getChunkManager().isChunkLoaded(sourceX >> 4, sourceZ >> 4) ? sourceX : -1;
-    }
-
     private static boolean isReindeerReins(BlockState state) {
         return Registries.BLOCK.getId(state.getBlock()).getPath().contains("reindeer_reins");
     }
@@ -248,11 +223,10 @@ public final class TrainMapTextures {
                     if (onTrackStrip) {
                         sampleX = railBaseX + Math.floorMod(worldX, 4);
                     } else {
-                        int shiftX = (int) Math.floor(scrollOffset) % 1536;
-                        if (shiftX < 0) {
-                            shiftX += 1536;
+                        int shiftX = 0;
+                        if (scrollOffset != 0.0) {
+                            shiftX = Math.floorMod((int) Math.floor(scrollOffset), 1536) - 768;
                         }
-                        shiftX -= 768;
                         int playerX = client.player != null ? client.player.getBlockX() : (int) Math.floor((box.minX + box.maxX) / 2.0);
                         int dxSection = (worldX - playerX) / 16;
                         int sourceX;
@@ -790,7 +764,7 @@ public final class TrainMapTextures {
         }
         String path = Registries.BLOCK.getId(top.getBlock()).getPath();
         return path.contains("rail") || path.contains("powered_rail") || path.contains("detector_rail")
-                || path.contains("activator_rail") || path.equals("air");
+                || path.contains("activator_rail");
     }
 
     private static void paintReindeerSilhouette(NativeImage image, int colX, int colZ, int tile) {
