@@ -108,6 +108,21 @@ public final class TrainMapTextures {
         return false;
     }
 
+    /**
+     * The front sleigh carries the hollow Santa statue: its top is well
+     * above the uniform car roof and the first ~20 blocks from the
+     * sleigh front are never closed passenger cars. Never cut there.
+     */
+    private static boolean isSleighStatueZone(MinecraftClient client, Box box, int worldX, int worldZ, int topY) {
+        Box trainBox = trainBounds(client, box);
+        int sleighMinX = (int) Math.floor(trainBox.minX);
+        if (worldX < sleighMinX + 20) {
+            return true;
+        }
+        int carRoofY = (int) Math.floor(box.minY) + 6;
+        return topY >= carRoofY + 4;
+    }
+
     static Column sampleColumn(MinecraftClient client, BlockPos.Mutable mutable, Box box, int worldX, int worldZ, boolean interior) {
         Chunk chunk = client.world.getChunk(worldX >> 4, worldZ >> 4);
         int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(worldX & 15, worldZ & 15);
@@ -123,8 +138,10 @@ public final class TrainMapTextures {
                 break;
             }
         }
-        if (interior && roofHeight && !reindeerTop && topY - 1 >= minInteriorY
-                && isClosedCarColumn(client, mutable, worldX, worldZ, topY)) {
+        boolean closedCar = interior && roofHeight && !reindeerTop && topY - 1 >= minInteriorY
+                && isClosedCarColumn(client, mutable, worldX, worldZ, topY)
+                && !isSleighStatueZone(client, box, worldX, worldZ, topY);
+        if (closedCar) {
             for (int y = topY - 4; y > minInteriorY; y--) {
                 mutable.set(worldX, y, worldZ);
                 if (skipBlock(client.world.getBlockState(mutable))) {
@@ -239,14 +256,16 @@ public final class TrainMapTextures {
                         } else {
                             sourceX = worldX - shiftX;
                         }
-                        sampleX = client.world.getChunkManager().isChunkLoaded(sourceX >> 4, sampleZ >> 4)
-                                ? sourceX
-                                : loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
-                        if (sampleX != sourceX) {
-                            sampleZ = worldZ;
+                        boolean watheDraws = scrollOffset == 0.0 || Math.abs(shiftX) < 160;
+                        boolean sourceLoaded = client.world.getChunkManager().isChunkLoaded(sourceX >> 4, sampleZ >> 4);
+                        if (watheDraws && sourceLoaded) {
+                            sampleX = sourceX;
+                        } else {
+                            sampleX = Integer.MIN_VALUE;
                         }
                     }
-                    columns[idx] = sampleColumn(client, mutable, box, sampleX, sampleZ, false);
+                    columns[idx] = sampleX == Integer.MIN_VALUE ? null
+                            : sampleColumn(client, mutable, box, sampleX, sampleZ, false);
                     heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
                     if (columns[idx] != null && heights[idx] > client.world.getBottomY()) {
                         minY = Math.min(minY, heights[idx]);
@@ -264,6 +283,7 @@ public final class TrainMapTextures {
                     int idx = z * genW + x;
                     Column column = columns[idx];
                     if (column == null) {
+                        fillRect(image, x * TERRAIN_TILE, z * TERRAIN_TILE, TERRAIN_TILE, TERRAIN_TILE, 0xFF0E121B);
                         continue;
                     }
                     writeColumn(client, image, box, column, heights, idx, x, z, genW, genH,
@@ -323,6 +343,7 @@ public final class TrainMapTextures {
                     }
                 }
             }
+            int sleighMinX = findSleighMinX(client, mutable, originX, originZ, stripW, stripH);
             NativeImage image = new NativeImage(stripW * tile, stripH * tile, false);
             Map<BlockState, int[]> tileCache = new HashMap<>();
             Map<FluidState, int[]> fluidCache = new HashMap<>();
@@ -333,7 +354,9 @@ public final class TrainMapTextures {
                     int idx = z * stripW + x;
                     Column column = columns[idx];
                     boolean reindeer = isReindeer(column.state()) && !isReindeerReins(column.state());
-                    if (isTrackOnlyColumn(client, mutable, originX + x, originZ + z, column)) {
+                    int worldColX = originX + x;
+                    boolean aheadOfSleigh = sleighMinX != Integer.MAX_VALUE && worldColX < sleighMinX;
+                    if (aheadOfSleigh || isTrackOnlyColumn(client, mutable, worldColX, originZ + z, column)) {
                         // Transparent: the scrolling rails of terrainTexture
                         // show through; only a reindeer silhouette is painted.
                         if (reindeer) {
@@ -753,6 +776,47 @@ public final class TrainMapTextures {
         return searchEndX - 3;
     }
 
+    private static int findSleighMinX(MinecraftClient client, BlockPos.Mutable mutable,
+                                       int originX, int originZ, int stripW, int stripH) {
+        int sleighMinX = Integer.MAX_VALUE;
+        for (int x = 0; x < stripW; x++) {
+            for (int z = 0; z < stripH; z++) {
+                int worldX = originX + x;
+                int worldZ = originZ + z;
+                if (!client.world.getChunkManager().isChunkLoaded(worldX >> 4, worldZ >> 4)) {
+                    continue;
+                }
+                Chunk chunk = client.world.getChunk(worldX >> 4, worldZ >> 4);
+                int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(worldX & 15, worldZ & 15);
+                mutable.set(worldX, topY - 1, worldZ);
+                BlockState top = client.world.getBlockState(mutable);
+                if (isReindeer(top) || isReindeerReins(top) || isRailPath(top)) {
+                    continue;
+                }
+                if (topY >= (int) Math.floor(client.world.getBottomY()) + 6) {
+                    sleighMinX = Math.min(sleighMinX, worldX);
+                }
+            }
+        }
+        return sleighMinX;
+    }
+
+    private static boolean isRailPath(BlockState state) {
+        String path = Registries.BLOCK.getId(state.getBlock()).getPath();
+        return path.contains("rail") || path.contains("powered_rail") || path.contains("detector_rail")
+                || path.contains("activator_rail");
+    }
+
+    private static void fillRect(NativeImage image, int x0, int y0, int w, int h, int argb) {
+        for (int py = y0; py < y0 + h; py++) {
+            for (int px = x0; px < x0 + w; px++) {
+                if (px >= 0 && py >= 0 && px < image.getWidth() && py < image.getHeight()) {
+                    image.setColor(px, py, argb);
+                }
+            }
+        }
+    }
+
     private static boolean isTrackOnlyColumn(MinecraftClient client, BlockPos.Mutable mutable,
                                               int worldX, int worldZ, Column column) {
         if (column == null) {
@@ -768,23 +832,34 @@ public final class TrainMapTextures {
     }
 
     private static void paintReindeerSilhouette(NativeImage image, int colX, int colZ, int tile) {
-        int x0 = colX * tile;
-        int y0 = colZ * tile;
-        int w = tile;
-        int h = tile;
-        if (tile >= 16) {
-            x0 += tile / 4;
-            y0 += tile / 4;
-            w = tile / 2;
-            h = tile / 2;
-        }
+        // 3 blocks long (X) by 1.5 blocks wide (Z), centered on the reindeer
+        // block: instantly recognizable pulling the sleigh.
+        int cx = colX * tile + tile / 2;
+        int cy = colZ * tile + tile / 2;
+        int w = tile * 3;
+        int h = tile * 3 / 2;
+        int x0 = cx - w / 2;
+        int y0 = cy - h / 2;
+        int edgePx = Math.max(1, tile / 8);
         for (int py = y0; py < y0 + h; py++) {
             for (int px = x0; px < x0 + w; px++) {
                 if (px < 0 || py < 0 || px >= image.getWidth() || py >= image.getHeight()) {
                     continue;
                 }
-                boolean edge = px == x0 || py == y0 || px == x0 + w - 1 || py == y0 + h - 1;
-                image.setColor(px, py, edge ? 0xFF2A1D12 : 0xFF8A5A33);
+                boolean edge = px - x0 < edgePx || py - y0 < edgePx
+                        || x0 + w - 1 - px < edgePx || y0 + h - 1 - py < edgePx;
+                image.setColor(px, py, edge ? 0xFF2A1D12 : 0xFF9C6639);
+            }
+        }
+        // Head/antler detail toward -X: small lighter notch on the front.
+        int hx = x0;
+        int hy = cy - tile / 4;
+        for (int py = hy; py < hy + tile / 2; py++) {
+            for (int px = hx; px < hx + tile / 2; px++) {
+                if (px < 0 || py < 0 || px >= image.getWidth() || py >= image.getHeight()) {
+                    continue;
+                }
+                image.setColor(px, py, 0xFFC89B6A);
             }
         }
     }
