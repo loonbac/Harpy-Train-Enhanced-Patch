@@ -212,7 +212,9 @@ public final class HeldTrainMap {
                                  double originX, double originZ, int visibleW, int visibleH,
                                  float partialTick, double selfPx, double selfPz) {
         MinecraftClient client = MinecraftClient.getInstance();
-        float dot = 3.2f * k;
+        float blockPx = sw / (float) visibleW;
+        float dot = Math.max(1.3f * k, Math.min(2.0f * k, blockPx * 0.85f));
+        float border = dot + 0.7f * k;
         for (TrainMapPositionsPayload.Dot dotData : TrainMapClientState.getInterpolated()) {
             double wx;
             double wz;
@@ -234,7 +236,7 @@ public final class HeldTrainMap {
             if (dx < sx || dx > sx + sw || dy < sy || dy > sy + sh) {
                 continue;
             }
-            colorQuad(consumers, entry, dx - dot * 0.75f, dy - dot * 0.75f, dot * 1.5f, dot * 1.5f,
+            colorQuad(consumers, entry, dx - border / 2.0f, dy - border / 2.0f, border, border,
                     -0.04f, 0xFF141414);
             colorQuad(consumers, entry, dx - dot / 2.0f, dy - dot / 2.0f, dot, dot,
                     -0.045f, dotData.self() ? 0xFF55FFFF : 0xFFFFFFFF);
