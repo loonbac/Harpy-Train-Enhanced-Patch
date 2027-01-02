@@ -147,7 +147,7 @@ public final class TrainMapTextures {
         return new Column(state, below, fluid.isEmpty() ? null : fluid, chosenY);
     }
 
-    public static Identifier terrainTexture(MinecraftClient client, Box box, double originX, int originZ, int visibleW, int visibleH) {
+    public static Identifier terrainTexture(MinecraftClient client, Box box, double originX, int originZ, int visibleW, int visibleH, float partialTick) {
         Box trainBox = trainBounds(client, box);
         TrainWorldComponent train = null;
         try {
@@ -156,7 +156,7 @@ public final class TrainMapTextures {
             train = null;
         }
         double scrollOffset = (train != null && train.getSpeed() > 0)
-                ? train.getTime() / 73.8 * train.getSpeed()
+                ? (train.getTime() + partialTick) / 73.8 * train.getSpeed()
                 : 0.0;
         int loopMinX = (int) Math.floor(box.minX);
         int loopSpan = 128;
@@ -198,19 +198,11 @@ public final class TrainMapTextures {
                 for (int x = 0; x < genW; x++) {
                     int worldX = genOriginX + x;
                     int idx = z * genW + x;
-                    boolean insideTrain = worldX >= trainBox.minX && worldX < trainBox.maxX
-                            && worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
                     boolean onTrackStrip = worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
-                    int sampleX;
-                    if (onTrackStrip) {
-                        sampleX = railBaseX + Math.floorMod(worldX, 4);
-                    } else {
-                        int wrappedX = loopMinX + Math.floorMod(worldX - loopMinX, SCENERY_LOOP);
-                        sampleX = client.world.getChunkManager().isChunkLoaded(wrappedX >> 4, worldZ >> 4)
-                                ? wrappedX
-                                : loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
-                    }
-                    columns[idx] = insideTrain ? null : sampleColumn(client, mutable, box, sampleX, worldZ, false);
+                    int sampleX = onTrackStrip
+                            ? railBaseX + Math.floorMod(worldX, 4)
+                            : loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
+                    columns[idx] = sampleColumn(client, mutable, box, sampleX, worldZ, false);
                     heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
                     if (columns[idx] != null && heights[idx] > client.world.getBottomY()) {
                         minY = Math.min(minY, heights[idx]);
