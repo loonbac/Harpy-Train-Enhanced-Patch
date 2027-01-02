@@ -126,18 +126,18 @@ public final class TrainMapTextures {
         int loopMinX = (int) Math.floor(box.minX);
         int loopSpan = 128;
         if (client.player != null) {
-            int playerChunkX = client.player.getBlockX() >> 4;
-            int loopMaxX = loopMinX + loopSpan;
-            while (loopSpan >= 32 && !client.world.getChunkManager().isChunkLoaded(loopMinX >> 4, (int) Math.floor(box.minZ) >> 4)) {
-                loopMinX -= 16;
+            int centerCx = client.player.getBlockX() >> 4;
+            int centerCz = (int) Math.floor((box.minZ + box.maxZ) / 2.0) >> 4;
+            int minCx = centerCx;
+            for (int step = 0; step < 4 && client.world.getChunkManager().isChunkLoaded(minCx - 1, centerCz); step++) {
+                minCx--;
             }
-            while (loopSpan >= 32 && !client.world.getChunkManager().isChunkLoaded((loopMaxX - 1) >> 4, (int) Math.floor(box.minZ) >> 4)) {
-                loopMaxX += 16;
+            int maxCx = centerCx;
+            for (int step = 0; step < 4 && client.world.getChunkManager().isChunkLoaded(maxCx + 1, centerCz); step++) {
+                maxCx++;
             }
-            loopSpan = Math.max(32, loopMaxX - loopMinX);
-            if (!client.world.getChunkManager().isChunkLoaded(playerChunkX, client.player.getBlockZ() >> 4)) {
-                loopMinX = client.player.getBlockX() - loopSpan / 2;
-            }
+            loopMinX = minCx << 4;
+            loopSpan = Math.max(16, (maxCx - minCx + 1) << 4);
         }
         double anchorF = originX - (scrollTotal - scrollBaseTotal);
         long anchor = (long) Math.floor(anchorF);
@@ -507,6 +507,12 @@ public final class TrainMapTextures {
      * scrolling terrain layer instead of the static train layer.
      */
     public static Box trainBounds(MinecraftClient client, Box playArea) {
+        String key = playArea.minX + ":" + playArea.minZ + ":" + playArea.maxX + ":" + playArea.maxZ
+                + ":" + client.world.getRegistryKey().getValue();
+        Box cached = cachedTrainBounds;
+        if (key.equals(cachedTrainBoundsKey) && cached != null) {
+            return cached;
+        }
         try {
             var vars = MapVariablesWorldComponent.KEY.get(client.world);
             Box template = vars.getResetTemplateArea();
@@ -520,17 +526,16 @@ public final class TrainMapTextures {
                         && pasted.maxZ - pasted.minZ <= playArea.maxZ - playArea.minZ) {
                     Box trimmed = new Box(playArea.minX, playArea.minY, pasted.minZ,
                             playArea.maxX, playArea.maxY, pasted.maxZ);
-                    return trimTrainEdges(client, playArea, trimmed);
+                    Box result = trimTrainEdges(client, playArea, trimmed);
+                    if (client.world.getChunkManager().isChunkLoaded(centerChunkX(client, playArea), centerChunkZ(playArea))) {
+                        cachedTrainBounds = result;
+                        cachedTrainBoundsKey = key;
+                    }
+                    return result;
                 }
             }
         } catch (RuntimeException ignored) {
             // fall through to the scan
-        }
-        String key = playArea.minX + ":" + playArea.minZ + ":" + playArea.maxX + ":" + playArea.maxZ
-                + ":" + client.world.getRegistryKey().getValue();
-        Box cached = cachedTrainBounds;
-        if (key.equals(cachedTrainBoundsKey) && cached != null) {
-            return cached;
         }
         double centerZ = (playArea.minZ + playArea.maxZ) / 2.0;
         int centerXi = (int) Math.floor((playArea.minX + playArea.maxX) / 2.0);
@@ -569,6 +574,17 @@ public final class TrainMapTextures {
         return result;
     }
 
+    private static int centerChunkX(MinecraftClient client, Box playArea) {
+        int centerX = client.player != null
+                ? client.player.getBlockX()
+                : (int) Math.floor((playArea.minX + playArea.maxX) / 2.0);
+        return centerX >> 4;
+    }
+
+    private static int centerChunkZ(Box playArea) {
+        return ((int) Math.floor((playArea.minZ + playArea.maxZ) / 2.0)) >> 4;
+    }
+
     private static Box trimTrainEdges(MinecraftClient client, Box playArea, Box bounds) {
         int minZ = (int) Math.floor(bounds.minZ);
         int maxZ = (int) Math.ceil(bounds.maxZ) - 1;
@@ -602,10 +618,11 @@ public final class TrainMapTextures {
             return bounds;
         }
         int threshold = globalMaxRoof - 2;
-        while (maxZ - minZ >= 4 && rowMax[minZ - minZ] < threshold) {
+        final int origMinZ = minZ;
+        while (maxZ - minZ >= 4 && rowMax[minZ - origMinZ] < threshold) {
             minZ++;
         }
-        while (maxZ - minZ >= 4 && rowMax[maxZ - minZ] < threshold) {
+        while (maxZ - minZ >= 4 && rowMax[maxZ - origMinZ] < threshold) {
             maxZ--;
         }
         return new Box(bounds.minX, bounds.minY, minZ, bounds.maxX, bounds.maxY, maxZ + 1.0);
