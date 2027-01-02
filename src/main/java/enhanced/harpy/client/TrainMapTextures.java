@@ -90,6 +90,15 @@ public final class TrainMapTextures {
     private record Column(BlockState state, BlockState below, FluidState fluid, int y) {
     }
 
+    private static boolean scenerySourceLoaded(MinecraftClient client, int sourceX, int sourceZ) {
+        if (!client.world.getChunkManager().isChunkLoaded(sourceX >> 4, sourceZ >> 4)) {
+            return false;
+        }
+        Chunk chunk = client.world.getChunk(sourceX >> 4, sourceZ >> 4);
+        int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(sourceX & 15, sourceZ & 15);
+        return topY > client.world.getBottomY();
+    }
+
     private static boolean isReindeerReins(BlockState state) {
         return Registries.BLOCK.getId(state.getBlock()).getPath().contains("reindeer_reins");
     }
@@ -116,7 +125,7 @@ public final class TrainMapTextures {
     private static boolean isSleighStatueZone(MinecraftClient client, Box box, int worldX, int worldZ, int topY) {
         Box trainBox = trainBounds(client, box);
         int sleighMinX = (int) Math.floor(trainBox.minX);
-        if (worldX < sleighMinX + 20) {
+        if (worldX < sleighMinX + 18) {
             return true;
         }
         int carRoofY = (int) Math.floor(box.minY) + 6;
@@ -210,7 +219,7 @@ public final class TrainMapTextures {
             loopMinX = minCx << 4;
             loopSpan = Math.max(16, (maxCx - minCx + 1) << 4);
         }
-        double anchorF = originX - scrollOffset;
+        double anchorF = originX;
         long anchor = (long) Math.floor(anchorF);
         int genOriginX = (int) (Math.floorDiv(anchor, 64) * 64 - 64);
         terrainU0Px = (float) ((anchorF - genOriginX) * TERRAIN_TILE);
@@ -218,6 +227,7 @@ public final class TrainMapTextures {
         int genOriginZ = originZ - 8;
         int genH = visibleH + 16;
         String key = genOriginX + ":" + originZ + ":" + genW + "x" + genH + ":"
+                + (long) Math.floor(scrollOffset) + ":"
                 + client.world.getRegistryKey().getValue();
         if (key.equals(terrainKey) && terrainTextureId != null) {
             return terrainTextureId;
@@ -235,7 +245,7 @@ public final class TrainMapTextures {
                     int worldX = genOriginX + x;
                     int idx = z * genW + x;
                     boolean onTrackStrip = worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
-                    int sampleX;
+                    int sampleX = Integer.MIN_VALUE;
                     int sampleZ = worldZ;
                     if (onTrackStrip) {
                         sampleX = railBaseX + Math.floorMod(worldX, 4);
@@ -244,24 +254,26 @@ public final class TrainMapTextures {
                         if (scrollOffset != 0.0) {
                             shiftX = Math.floorMod((int) Math.floor(scrollOffset), 1536) - 768;
                         }
-                        int playerX = client.player != null ? client.player.getBlockX() : (int) Math.floor((box.minX + box.maxX) / 2.0);
-                        int dxSection = (worldX - playerX) / 16;
-                        int sourceX;
-                        if (dxSection <= -8) {
-                            sourceX = worldX + 512 - shiftX;
-                            sampleZ = worldZ - 240;
-                        } else if (dxSection >= 8) {
-                            sourceX = worldX - 512 - shiftX;
-                            sampleZ = worldZ + 240;
-                        } else {
-                            sourceX = worldX - shiftX;
+                        int drawLimit = 160;
+                        try {
+                            if (train != null && train.getTimeOfDay() == TrainWorldComponent.TimeOfDay.SUNDOWN) {
+                                drawLimit = 320;
+                            }
+                        } catch (RuntimeException ignored) {
+                            // keep the default limit
                         }
-                        boolean watheDraws = scrollOffset == 0.0 || Math.abs(shiftX) < 160;
-                        boolean sourceLoaded = client.world.getChunkManager().isChunkLoaded(sourceX >> 4, sampleZ >> 4);
-                        if (watheDraws && sourceLoaded) {
-                            sampleX = sourceX;
-                        } else {
-                            sampleX = Integer.MIN_VALUE;
+                        boolean moving = scrollOffset != 0.0;
+                        if (!moving || Math.abs(shiftX) < drawLimit) {
+                            int[][] candidates = moving
+                                    ? new int[][]{{worldX - shiftX, worldZ}, {worldX + 512 - shiftX, worldZ - 240}, {worldX - 512 - shiftX, worldZ + 240}}
+                                    : new int[][]{{worldX, worldZ}};
+                            for (int[] candidate : candidates) {
+                                if (scenerySourceLoaded(client, candidate[0], candidate[1])) {
+                                    sampleX = candidate[0];
+                                    sampleZ = candidate[1];
+                                    break;
+                                }
+                            }
                         }
                     }
                     columns[idx] = sampleX == Integer.MIN_VALUE ? null
