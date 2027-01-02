@@ -44,9 +44,9 @@ public final class TrainMapTextures {
     private static NativeImageBackedTexture terrainTexture;
     private static Identifier terrainTextureId;
     private static float terrainU0Px;
-    // Client scenery wrap from SceneryWorldRendererMixin:
-    // LOOP_SPAN = 3 * (32 * 16) blocks, offset grows by speed/73.8 per tick.
-    private static final int SCENERY_LOOP = 1536;
+    // Client scenery offset grows by speed/73.8 per tick (see
+    // SceneryWorldRendererMixin); the map wrap itself uses loopSpan of
+    // loaded chunks, never the 3D wrap of 1536 (docs/TRAIN_ILLUSION.md §5).
 
     private static String trainKey;
     private static NativeImageBackedTexture trainTexture;
