@@ -18,6 +18,7 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.fluid.FluidState;
+import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -61,8 +62,27 @@ public final class TrainMapTextures {
     private TrainMapTextures() {
     }
 
+    private static boolean isReindeer(BlockState state) {
+        return Registries.BLOCK.getId(state.getBlock()).getPath().contains("reindeer");
+    }
+
     private static boolean skipBlock(BlockState state) {
-        return state.isAir() || state.getRenderType() == BlockRenderType.INVISIBLE;
+        if (state.isAir()) {
+            return true;
+        }
+        if (state.getRenderType() == BlockRenderType.INVISIBLE) {
+            // Invisible render type usually means no visible geometry, but a
+            // reindeer section may still carry a particle sprite worth drawing.
+            if (!isReindeer(state)) {
+                return true;
+            }
+            try {
+                return false;
+            } catch (RuntimeException ignored) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private record Column(BlockState state, BlockState below, FluidState fluid, int y) {
@@ -75,7 +95,15 @@ public final class TrainMapTextures {
         int chosenY = Math.max(bottom, topY - 1);
         int minInteriorY = Math.max(bottom, (int) Math.floor(box.minY));
         boolean roofHeight = topY >= (int) Math.floor(box.minY) + 6;
-        if (interior && roofHeight && topY - 1 >= minInteriorY) {
+        boolean reindeerTop = false;
+        for (int dy = 1; dy <= 3 && topY - dy >= minInteriorY; dy++) {
+            mutable.set(worldX, topY - dy, worldZ);
+            if (isReindeer(client.world.getBlockState(mutable))) {
+                reindeerTop = true;
+                break;
+            }
+        }
+        if (interior && roofHeight && !reindeerTop && topY - 1 >= minInteriorY) {
             for (int y = topY - 4; y > minInteriorY; y--) {
                 mutable.set(worldX, y, worldZ);
                 if (skipBlock(client.world.getBlockState(mutable))) {
@@ -625,7 +653,38 @@ public final class TrainMapTextures {
         while (maxZ - minZ >= 4 && rowMax[maxZ - origMinZ] < threshold) {
             maxZ--;
         }
-        return new Box(bounds.minX, bounds.minY, minZ, bounds.maxX, bounds.maxY, maxZ + 1.0);
+        // Trim empty track ends in X: a column stays only if some row in
+        // [minZ..maxZ] reaches car-roof height or is a reindeer block, so
+        // bare rails ahead/behind scroll with the terrain instead.
+        int trimMinX = minX;
+        int trimMaxX = maxX;
+        BlockPos.Mutable probe = new BlockPos.Mutable();
+        while (trimMaxX - trimMinX >= 8 && !columnHasTrainStructure(client, probe, trimMinX, minZ, maxZ, threshold)) {
+            trimMinX++;
+        }
+        while (trimMaxX - trimMinX >= 8 && !columnHasTrainStructure(client, probe, trimMaxX, minZ, maxZ, threshold)) {
+            trimMaxX--;
+        }
+        return new Box(trimMinX, bounds.minY, minZ, trimMaxX + 1.0, bounds.maxY, maxZ + 1.0);
+    }
+
+    private static boolean columnHasTrainStructure(MinecraftClient client, BlockPos.Mutable mutable,
+                                                   int x, int minZ, int maxZ, int roofThreshold) {
+        for (int z = minZ; z <= maxZ; z++) {
+            if (!client.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) {
+                continue;
+            }
+            Chunk chunk = client.world.getChunk(x >> 4, z >> 4);
+            int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(x & 15, z & 15);
+            if (topY >= roofThreshold) {
+                return true;
+            }
+            mutable.set(x, topY - 1, z);
+            if (topY - 1 >= client.world.getBottomY() && isReindeer(client.world.getBlockState(mutable))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static Box playArea(MinecraftClient client) {
