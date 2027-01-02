@@ -45,8 +45,8 @@ public final class TrainMapTextures {
     private static Identifier terrainTextureId;
     private static float terrainU0Px;
     // Client scenery offset grows by speed/73.8 per tick (see
-    // SceneryWorldRendererMixin); the map wrap itself uses loopSpan of
-    // loaded chunks, never the 3D wrap of 1536 (docs/TRAIN_ILLUSION.md §5).
+    // SceneryWorldRendererMixin); the minimap samples the exact inverse
+    // of that transform and never invents a fake fallback (section 6).
 
     private static String trainKey;
     private static NativeImageBackedTexture trainTexture;
@@ -120,7 +120,7 @@ public final class TrainMapTextures {
     /**
      * The front sleigh carries the hollow Santa statue: its top is well
      * above the uniform car roof and the first ~20 blocks from the
-     * sleigh front are never closed passenger cars. Never cut there.
+     * sleigh front (first ~18 blocks) are never closed passenger cars. Never cut there.
      */
     private static boolean isSleighStatueZone(MinecraftClient client, Box box, int worldX, int worldZ, int topY) {
         Box trainBox = trainBounds(client, box);
@@ -203,22 +203,6 @@ public final class TrainMapTextures {
         double scrollOffset = (train != null && train.getSpeed() > 0)
                 ? (train.getTime() + partialTick) / 73.8 * train.getSpeed()
                 : 0.0;
-        int loopMinX = (int) Math.floor(box.minX);
-        int loopSpan = 128;
-        if (client.player != null) {
-            int centerCx = client.player.getBlockX() >> 4;
-            int centerCz = (int) Math.floor((box.minZ + box.maxZ) / 2.0) >> 4;
-            int minCx = centerCx;
-            for (int step = 0; step < 4 && client.world.getChunkManager().isChunkLoaded(minCx - 1, centerCz); step++) {
-                minCx--;
-            }
-            int maxCx = centerCx;
-            for (int step = 0; step < 4 && client.world.getChunkManager().isChunkLoaded(maxCx + 1, centerCz); step++) {
-                maxCx++;
-            }
-            loopMinX = minCx << 4;
-            loopSpan = Math.max(16, (maxCx - minCx + 1) << 4);
-        }
         double anchorF = originX;
         long anchor = (long) Math.floor(anchorF);
         int genOriginX = (int) (Math.floorDiv(anchor, 64) * 64 - 64);
