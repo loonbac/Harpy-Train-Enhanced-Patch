@@ -174,3 +174,43 @@ Nota de implementación (PR #52): el minimapa reproduce el offset con
 módulos distintos cortaba el desplazamiento al cruzar el borde de carga. El
 wrap de 1536 del cliente 3D sigue siendo el comportamiento real del scenery;
 en la tablet manda no salir nunca de los chunks cargados.
+
+## 6. Función inversa exacta implementada en el minimapa (PR #54)
+
+Transformación directa de `SceneryWorldRendererMixin.wathe$renderScenery`
+(verificada instrucción por instrucción con `javap -c` sobre wathe 1.4.1;
+`DefaultChunkRendererMixin.wathe$offsetScenery` de Sodium usa las mismas
+constantes). Por sección de chunk con origen `secPos` y cámara en
+`(camX, camY, camZ)` (posiciones del jugador):
+
+- `dxSection = secPos.x/16 - camX` en secciones (16 bloques = 1 sección).
+- `speed = WatheClient.getTrainSpeed()`, `t = train.getTime() + partialTick`.
+- Si `dxSection <= -8`: `renderedX = xPart - 512 + wrap(t/73.8*speed) - 768`,
+  `renderedY = yPart + 116`, `renderedZ = zPart + 240`.
+- Si `dxSection >= 8`: `renderedX = xPart + 512 + wrap(t/73.8*speed) - 768`,
+  `renderedY = yPart - 116`, `renderedZ = zPart - 240`.
+- Si `|dxSection| < 8`: sin desplazamiento, salvo que la sección esté sobre
+  la vía (`secPos.z >= 4` en secciones): entonces solo el wrap en X sin el
+  ±512. El wrap es `centered - (centered % 1536) - 768` repartido en dos
+  ramas del bytecode; en conjunto:
+  `shiftX = ((t/73.8)*speed) mod 1536 - 768`, constante por frame.
+- Solo se dibuja si `|shiftX| < 160` (320 en `SUNDOWN`).
+
+Inversa implementada en `TrainMapTextures.scenerySource(...)` (fuera de la
+franja de vías, donde Wathe dibuja el escenario desplazado): dada la columna
+visible `(worldX, worldZ)` del minimapa,
+
+- `shiftX = floor(((t)/73.8)*speed) mod 1536 - 768` (0 si el tren no se mueve).
+- `relX = (worldX - playerX)/16`: lado izquierdo si `relX <= -8`
+  (fuente = `worldX + 512 - shiftX`, Z fuente = `worldZ - 240`),
+  lado derecho si `relX >= 8` (fuente = `worldX - 512 - shiftX`,
+  Z fuente = `worldZ + 240`), centro en caso contrario
+  (fuente = `worldX - shiftX`, Z igual).
+- Si el chunk fuente está cargado se muestrea ese bloque real; si no, se
+  cae a la ventana local de chunks cargados (sin inventar scroll nuevo).
+  Dentro de la franja de vías se mantiene el patrón de riel vacío del
+  PR #50: ahí Wathe no desplaza las secciones centrales sobre la vía
+  salvo el wrap, y el tren estático se dibuja encima.
+
+Con esto el bosque nevado, el arco de caramelo o el puente que pasan en 3D
+son los mismos bloques que muestra la tablet en la misma columna visible.
