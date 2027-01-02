@@ -75,6 +75,11 @@ public final class HeldTrainMap {
     }
 
     public static boolean isConsulting() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || !active(client.player, Hand.MAIN_HAND, client.player.getMainHandStack())) {
+            animProgress = 0.0f;
+            return false;
+        }
         return animProgress > 0.5f;
     }
 
@@ -92,9 +97,6 @@ public final class HeldTrainMap {
         float target = consult ? 1.0f : 0.0f;
         float step = dt * 2.2f;
         animProgress += Math.max(-step, Math.min(step, target - animProgress));
-        if (!active(playerRef, Hand.MAIN_HAND, playerRef.getMainHandStack())) {
-            animProgress = 0.0f;
-        }
         float a = animProgress;
         float swingAmt = 1.0f - a;
         int slot = playerRef != null ? playerRef.getInventory().selectedSlot : -1;
@@ -178,10 +180,11 @@ public final class HeldTrainMap {
 
         Identifier trainId = TrainMapTextures.trainTexture(client, box);
         if (trainId != null) {
-            int stripOriginX = (int) Math.floor(box.minX);
-            int stripOriginZ = (int) Math.floor(box.minZ);
-            int stripW = (int) Math.ceil(box.maxX) - stripOriginX;
-            int stripH = (int) Math.ceil(box.maxZ) - stripOriginZ;
+            Box trainBox = TrainMapTextures.trainBounds(client, box);
+            int stripOriginX = (int) Math.floor(trainBox.minX);
+            int stripOriginZ = (int) Math.floor(trainBox.minZ);
+            int stripW = (int) Math.ceil(trainBox.maxX) - stripOriginX;
+            int stripH = (int) Math.ceil(trainBox.maxZ) - stripOriginZ;
             float tx = sx + (float) ((stripOriginX - viewOriginX) / visibleW * sw);
             float ty = sy + (float) ((stripOriginZ - originZ) / (double) visibleH * sh);
             float tw = (float) stripW / visibleW * sw;
