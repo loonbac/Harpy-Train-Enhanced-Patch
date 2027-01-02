@@ -179,6 +179,7 @@ public final class TrainMapTextures {
         if (key.equals(terrainKey) && terrainTextureId != null) {
             return terrainTextureId;
         }
+        int railBaseX = findEmptyRailBase(client, box, trainBox);
         try {
             Column[] columns = new Column[genW * genH];
             int[] heights = new int[genW * genH];
@@ -192,7 +193,10 @@ public final class TrainMapTextures {
                     int idx = z * genW + x;
                     boolean insideTrain = worldX >= trainBox.minX && worldX < trainBox.maxX
                             && worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
-                    int sampleX = loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
+                    boolean onTrackStrip = worldZ >= trainBox.minZ && worldZ < trainBox.maxZ;
+                    int sampleX = onTrackStrip
+                            ? railBaseX + Math.floorMod(worldX, 4)
+                            : loopMinX + Math.floorMod(worldX - loopMinX, loopSpan);
                     columns[idx] = insideTrain ? null : sampleColumn(client, mutable, box, sampleX, worldZ, false);
                     heights[idx] = columns[idx] != null ? columns[idx].y() : 0;
                     if (columns[idx] != null && heights[idx] > client.world.getBottomY()) {
@@ -668,12 +672,35 @@ public final class TrainMapTextures {
         return new Box(trimMinX, bounds.minY, minZ, trimMaxX + 1.0, bounds.maxY, maxZ + 1.0);
     }
 
+    private static int findEmptyRailBase(MinecraftClient client, Box playArea, Box trainBox) {
+        int searchEndX = (int) Math.floor(trainBox.minX) - 1;
+        int searchStartX = (int) Math.floor(playArea.minX);
+        int minZ = (int) Math.floor(trainBox.minZ);
+        int maxZ = (int) Math.ceil(trainBox.maxZ) - 1;
+        int threshold = (int) Math.floor(playArea.minY) + 4;
+        BlockPos.Mutable probe = new BlockPos.Mutable();
+        for (int base = searchEndX - 3; base >= searchStartX; base--) {
+            boolean emptyRun = true;
+            for (int x = base; x < base + 4 && emptyRun; x++) {
+                if (columnHasTrainStructure(client, probe, x, minZ, maxZ, threshold)) {
+                    emptyRun = false;
+                }
+            }
+            if (emptyRun) {
+                return base;
+            }
+        }
+        return searchEndX - 3;
+    }
+
     private static boolean columnHasTrainStructure(MinecraftClient client, BlockPos.Mutable mutable,
                                                    int x, int minZ, int maxZ, int roofThreshold) {
+        boolean anyLoaded = false;
         for (int z = minZ; z <= maxZ; z++) {
             if (!client.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) {
                 continue;
             }
+            anyLoaded = true;
             Chunk chunk = client.world.getChunk(x >> 4, z >> 4);
             int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(x & 15, z & 15);
             if (topY >= roofThreshold) {
@@ -684,7 +711,7 @@ public final class TrainMapTextures {
                 return true;
             }
         }
-        return false;
+        return !anyLoaded;
     }
 
     public static Box playArea(MinecraftClient client) {
