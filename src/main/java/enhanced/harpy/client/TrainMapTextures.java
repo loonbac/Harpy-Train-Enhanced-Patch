@@ -73,8 +73,10 @@ public final class TrainMapTextures {
         int topY = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(worldX & 15, worldZ & 15);
         int bottom = client.world.getBottomY();
         int chosenY = Math.max(bottom, topY - 1);
-        if (interior && topY > bottom + 4) {
-            for (int y = topY - 4; y > bottom; y--) {
+        int minInteriorY = Math.max(bottom, (int) Math.floor(box.minY));
+        boolean roofHeight = topY >= (int) Math.floor(box.minY) + 6;
+        if (interior && roofHeight && topY - 1 >= minInteriorY) {
+            for (int y = topY - 4; y > minInteriorY; y--) {
                 mutable.set(worldX, y, worldZ);
                 if (skipBlock(client.world.getBlockState(mutable))) {
                     continue;
@@ -84,6 +86,9 @@ public final class TrainMapTextures {
                     chosenY = y;
                     break;
                 }
+            }
+            if (chosenY < minInteriorY) {
+                chosenY = Math.max(bottom, topY - 1);
             }
         }
         int guardDown = 0;
